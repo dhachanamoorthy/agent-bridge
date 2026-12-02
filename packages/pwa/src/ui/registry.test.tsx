@@ -8,7 +8,11 @@ import {
   Timeline,
 } from './registry.js';
 
-const ctx = (respond = vi.fn()): RenderContext => ({ capabilities: undefined, respond });
+const ctx = (respond = vi.fn(), copy = vi.fn(async () => {})): RenderContext => ({
+  capabilities: undefined,
+  respond,
+  copy,
+});
 const mounted: HTMLElement[] = [];
 async function show(items: TimelineItem[], c = ctx(), registry?: RendererRegistry) {
   const el = await mount(<Timeline items={items} ctx={c} {...(registry ? { registry } : {})} />);
@@ -46,7 +50,7 @@ describe('Timeline', () => {
         result: { callId: 'c2', status: 'error', summary: 'exit 1', output: 'boom' },
       },
     ]);
-    expect(el.querySelector('.msg-user')?.textContent).toBe('hi');
+    expect(el.querySelector('.msg-user .msg-text')?.textContent).toBe('hi');
     expect(el.querySelector('.msg-assistant')?.getAttribute('aria-busy')).toBe('true');
     const tools = el.querySelectorAll('details.card-tool');
     expect(tools).toHaveLength(2);

@@ -1,44 +1,9 @@
-import { act } from 'preact/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadCredentials } from '../state/persist.js';
 import { byText, click, mount, submit, type, unmount } from '../testing/dom.js';
+import { environment, settle } from '../testing/env.js';
 import { FakeHost } from '../testing/fake-host.js';
-import { type Environment, Root } from './root.js';
-
-/** Several act() rounds: effects queued in one round (e.g. client.start) run at its end. */
-const settle = async () => {
-  for (let round = 0; round < 3; round++) {
-    await act(async () => {
-      for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0));
-    });
-  }
-};
-
-function environment(host: FakeHost, over: Partial<Environment> = {}) {
-  const data = new Map<string, string>();
-  const wake: (() => void)[] = [];
-  const env: Environment = {
-    storage: {
-      getItem: (k) => data.get(k) ?? null,
-      setItem: (k, v) => void data.set(k, v),
-      removeItem: (k) => void data.delete(k),
-    },
-    connect: host.connect,
-    fetch: vi.fn(
-      async () => new Response(JSON.stringify({ deviceId: 'd1', token: 'tok' }), { status: 200 }),
-    ),
-    wsUrl: 'ws://h/ws',
-    hash: '',
-    userAgent: 'iPhone',
-    clearHash: vi.fn(),
-    onWake(listener) {
-      wake.push(listener);
-      return () => wake.splice(wake.indexOf(listener), 1);
-    },
-    ...over,
-  };
-  return { env, wake };
-}
+import { Root } from './root.js';
 
 const mounted: HTMLElement[] = [];
 afterEach(async () => {
@@ -99,9 +64,13 @@ describe('Root', () => {
     });
     expect(host.last.commands('ping')).toHaveLength(1);
 
-    await click(byText(el, 'button', '‹ Chats'));
-    expect(byText(el, 'button', /Mock · demo \(ended\)/)).toBeDefined();
-    await click(byText(el, 'button', /Mock · demo/));
+    await click(el.querySelector('button[aria-label="Chats"]') as HTMLElement);
+    const drawer = el.querySelector('dialog.sheet-side') as HTMLDialogElement;
+    expect(drawer.open).toBe(true);
+    await click(byText(drawer, 'button', 'New chat'));
+    expect(drawer.open).toBe(false);
+    expect(el.querySelector('.header-title')?.textContent).toBe('Agent Bridge');
+    await click(byText(el, '.sessions button', /Mock · demo.*ended/));
     expect(el.textContent).toContain('Session ended');
   });
 

@@ -1,11 +1,14 @@
 import type { Capabilities } from '@agent-bridge/protocol';
 import type { ComponentType } from 'preact';
-import { useErrorBoundary } from 'preact/hooks';
+import { useErrorBoundary, useState } from 'preact/hooks';
 import type { TimelineItem } from '../state/reducer.js';
+import { Markdown } from './markdown-view.js';
 
 export interface RenderContext {
   capabilities: Capabilities | undefined;
-  respond(requestId: string, optionId: string): void;
+  respond(requestId: string, optionId: string): Promise<void> | void;
+  /** Write to the clipboard (code-block copy buttons). */
+  copy(text: string): Promise<void>;
 }
 
 type ItemOf<K extends TimelineItem['kind']> = Extract<TimelineItem, { kind: K }>;
@@ -51,23 +54,32 @@ function FallbackCard({ item }: { item: ItemOf<'event'> }) {
   );
 }
 
-function MessageView({ item }: { item: ItemOf<'message'> }) {
+function MessageView({ item, ctx }: { item: ItemOf<'message'>; ctx: RenderContext }) {
   return (
-    <div class={`msg msg-${item.role}`} aria-busy={!item.done}>
-      <div class="msg-text">{item.text}</div>
+    <div class={`msg msg-${item.role}${item.done ? '' : ' is-streaming'}`} aria-busy={!item.done}>
+      <span class="sr-only">{item.role === 'user' ? 'You:' : 'Agent:'}</span>
+      {item.role === 'user' ? (
+        <div class="msg-text">{item.text}</div>
+      ) : (
+        <Markdown text={item.text} copy={ctx.copy} />
+      )}
     </div>
   );
 }
 
 const TOOL_STATUS = { ok: 'done', error: 'failed', cancelled: 'cancelled' } as const;
+const TOOL_ICON = { running: '◌', done: '✓', failed: '✕', cancelled: '–' } as const;
 
 function ToolCard({ item }: { item: ItemOf<'tool'> }) {
   const status = item.result ? TOOL_STATUS[item.result.status] : 'running';
   return (
     <details class={`card card-tool tool-${status}`}>
       <summary>
+        <span class="tool-icon" aria-hidden="true">
+          {TOOL_ICON[status]}
+        </span>
         <span class="card-title">{item.name}</span>
-        <span class="card-hint">{item.summary}</span>
+        <span class="card-hint card-summary">{item.summary}</span>
         <span class="card-status">{status}</span>
       </summary>
       {item.input !== undefined && <pre class="card-body">{preview(item.input)}</pre>}
@@ -79,8 +91,22 @@ function ToolCard({ item }: { item: ItemOf<'tool'> }) {
 
 function PermissionCard({ item, ctx }: { item: ItemOf<'permission'>; ctx: RenderContext }) {
   const chosen = item.options.find((o) => o.id === item.answer);
+  // One answer at a time: a double tap must not send two responses.
+  const [answering, setAnswering] = useState(false);
+  const answer = async (optionId: string) => {
+    setAnswering(true);
+    try {
+      await ctx.respond(item.id, optionId);
+    } finally {
+      setAnswering(false);
+    }
+  };
   return (
-    <section class="card card-permission" aria-label={`Permission: ${item.action}`}>
+    <section
+      class={`card card-permission perm-${item.state}`}
+      aria-label={`Permission: ${item.action}`}
+    >
+      <p class="card-eyebrow">Permission needed</p>
       <p class="card-title">{item.action}</p>
       <pre class="card-body">{item.detail}</pre>
       {item.state === 'pending' ? (
@@ -90,7 +116,8 @@ function PermissionCard({ item, ctx }: { item: ItemOf<'permission'>; ctx: Render
               key={o.id}
               type="button"
               class={`btn btn-${o.decision}`}
-              onClick={() => ctx.respond(item.id, o.id)}
+              disabled={answering}
+              onClick={() => void answer(o.id)}
             >
               {o.label}
             </button>
@@ -143,7 +170,7 @@ export function Timeline(props: {
 }) {
   const registry = props.registry ?? defaultRegistry;
   return (
-    <ol class="timeline" aria-live="polite">
+    <ol class="timeline" aria-label="Conversation">
       {props.items.map((item) => (
         <li key={`${item.kind}:${item.id}`}>
           <TimelineEntry item={item} registry={registry} ctx={props.ctx} />

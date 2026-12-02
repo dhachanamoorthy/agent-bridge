@@ -53,6 +53,8 @@ interface SessionInfo {
 export interface SessionView {
   id: string;
   agentId: string;
+  /** Set by the user (rename); kept on this device only. */
+  title?: string;
   /** From `session.started`; absent until it is replayed. */
   info?: SessionInfo;
   /** Highest seq applied. Events with seq <= lastSeq are duplicates and are ignored. */
@@ -89,8 +91,10 @@ export interface AppState {
 export type Action =
   | { type: 'connection'; state: ConnectionState }
   | { type: 'agents'; agents: AgentInfo[] }
-  | { type: 'session.add'; sessionId: string; agentId: string; select?: boolean }
+  | { type: 'session.add'; sessionId: string; agentId: string; select?: boolean; title?: string }
   | { type: 'session.select'; sessionId: string | undefined }
+  | { type: 'session.rename'; sessionId: string; title: string }
+  | { type: 'session.remove'; sessionId: string }
   | { type: 'session.lost'; sessionId: string; message: string }
   | { type: 'sync.started'; sessionId: string }
   | { type: 'sync.done'; sessionId: string }
@@ -134,14 +138,13 @@ export function reducer(state: AppState, action: Action): AppState {
     }
     case 'session.add': {
       const exists = state.sessions[action.sessionId];
+      const fresh = emptySession(action.sessionId, action.agentId);
+      if (action.title) fresh.title = action.title;
       const next = exists
         ? state
         : {
             ...state,
-            sessions: {
-              ...state.sessions,
-              [action.sessionId]: emptySession(action.sessionId, action.agentId),
-            },
+            sessions: { ...state.sessions, [action.sessionId]: fresh },
             order: [action.sessionId, ...state.order],
           };
       return action.select ? { ...next, activeSessionId: action.sessionId } : next;
@@ -154,6 +157,26 @@ export function reducer(state: AppState, action: Action): AppState {
       return state.sessions[action.sessionId]
         ? { ...state, activeSessionId: action.sessionId }
         : state;
+    }
+    case 'session.rename': {
+      const title = action.title.trim();
+      return updateSession(state, action.sessionId, (s) => {
+        if ((s.title ?? '') === title) return s;
+        if (title) return { ...s, title };
+        const { title: _, ...rest } = s;
+        return rest;
+      });
+    }
+    case 'session.remove': {
+      if (!state.sessions[action.sessionId]) return state;
+      const { [action.sessionId]: _, ...sessions } = state.sessions;
+      const next: AppState = {
+        ...state,
+        sessions,
+        order: state.order.filter((id) => id !== action.sessionId),
+      };
+      if (state.activeSessionId === action.sessionId) delete next.activeSessionId;
+      return next;
     }
     case 'session.lost':
       return updateSession(state, action.sessionId, (s) => ({
@@ -367,4 +390,21 @@ export function isBusy(s: SessionView): boolean {
 /** Capabilities from `session.started`, else from `agents.list`. */
 export function capabilitiesOf(state: AppState, s: SessionView): Capabilities | undefined {
   return s.info?.capabilities ?? state.agents?.find((a) => a.id === s.agentId)?.capabilities;
+}
+
+const MAX_DERIVED_TITLE = 60;
+
+/** User title, else the first prompt, else agent · workspace. */
+export function sessionTitle(s: SessionView): string {
+  if (s.title) return s.title;
+  const first = s.items.find((i) => i.kind === 'message' && i.role === 'user');
+  const text = first?.kind === 'message' ? first.text.trim().replace(/\s+/g, ' ') : '';
+  if (text) return text.length > MAX_DERIVED_TITLE ? `${text.slice(0, MAX_DERIVED_TITLE)}…` : text;
+  return s.info ? `${s.info.agent.displayName} · ${s.info.workspace.name}` : s.agentId;
+}
+
+/** Short description of where the session runs, e.g. "Mock · demo". */
+export function sessionSubtitle(s: SessionView): string {
+  const base = s.info ? `${s.info.agent.displayName} · ${s.info.workspace.name}` : s.agentId;
+  return s.info?.model ? `${base} · ${s.info.model}` : base;
 }

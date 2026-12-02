@@ -1,5 +1,5 @@
 import type { ContextRef } from '@agent-bridge/protocol';
-import { type KeyValueStore, loadSessions, saveSessions } from './state/persist.js';
+import { type KeyValueStore, loadSessions, saveDraft, saveSessions } from './state/persist.js';
 import type { AppState } from './state/reducer.js';
 import type { Store } from './state/store.js';
 import {
@@ -10,8 +10,11 @@ import {
 } from './transport/transport.js';
 
 function persistKey(state: AppState): string {
-  const live = state.order.filter((id) => !state.sessions[id]?.lost);
-  return `${live.join(',')}|${state.activeSessionId ?? ''}`;
+  const live = state.order.flatMap((id) => {
+    const s = state.sessions[id];
+    return s && !s.lost ? [`${id}:${s.title ?? ''}`] : [];
+  });
+  return `${JSON.stringify(live)}|${state.activeSessionId ?? ''}`;
 }
 
 export type ClientOptions = Omit<TransportOptions, 'onState' | 'onInbound' | 'onOpen'> & {
@@ -28,9 +31,11 @@ export class Client {
   readonly #store: Store;
   readonly #transport: Transport;
   readonly #unsubscribe: (() => void) | undefined;
+  readonly #storage: KeyValueStore | undefined;
 
   constructor({ store, storage, ...transport }: ClientOptions) {
     this.#store = store;
+    this.#storage = storage;
     this.#transport = new Transport({
       ...transport,
       onState: (state) => store.dispatch({ type: 'connection', state }),
@@ -40,7 +45,12 @@ export class Client {
     if (storage) {
       const saved = loadSessions(storage);
       for (const s of [...saved.sessions].reverse()) {
-        store.dispatch({ type: 'session.add', sessionId: s.id, agentId: s.agentId });
+        store.dispatch({
+          type: 'session.add',
+          sessionId: s.id,
+          agentId: s.agentId,
+          ...(s.title ? { title: s.title } : {}),
+        });
       }
       if (saved.active) store.dispatch({ type: 'session.select', sessionId: saved.active });
       // Write only when the saved shape changes, not on every streamed event.
@@ -70,6 +80,16 @@ export class Client {
 
   select(sessionId: string | undefined): void {
     this.#store.dispatch({ type: 'session.select', sessionId });
+  }
+
+  rename(sessionId: string, title: string): void {
+    this.#store.dispatch({ type: 'session.rename', sessionId, title });
+  }
+
+  /** Forget a session on this device (the host keeps it until it ends). Drops its draft too. */
+  forget(sessionId: string): void {
+    this.#store.dispatch({ type: 'session.remove', sessionId });
+    if (this.#storage) saveDraft(this.#storage, sessionId, { text: '', context: [] });
   }
 
   dismissNotice(): void {

@@ -2,7 +2,13 @@ import { useEffect, useMemo, useState } from 'preact/hooks';
 import { Client } from '../client.js';
 import { guessDeviceName, pairDevice, pairingCodeFromHash } from '../pairing/api.js';
 import { PairingScreen } from '../pairing/screen.js';
-import { type Credentials, type KeyValueStore, saveCredentials } from '../state/persist.js';
+import {
+  type Credentials,
+  type KeyValueStore,
+  loadTheme,
+  saveCredentials,
+  type Theme,
+} from '../state/persist.js';
 import { createStore } from '../state/store.js';
 import type { SocketFactory } from '../transport/transport.js';
 import { App } from './app.js';
@@ -18,6 +24,9 @@ export interface Environment {
   clearHash(): void;
   /** Register page-visibility / network listeners; returns a cleanup function. */
   onWake(listener: () => void): () => void;
+  copy(text: string): Promise<void>;
+  /** Apply a colour theme to the document (`system` follows the OS). */
+  applyTheme(theme: Theme): void;
 }
 
 /** Pairing gate: without credentials (or after they are revoked) show pairing, else the app. */
@@ -29,6 +38,10 @@ export function Root({ env, initial }: { env: Environment; initial: Credentials 
   useEffect(() => {
     if (code) env.clearHash();
   }, [code, env]);
+
+  useEffect(() => {
+    env.applyTheme(loadTheme(env.storage));
+  }, [env]);
 
   if (!credentials) {
     return (
@@ -101,5 +114,5 @@ function Connected(props: {
       </main>
     );
   }
-  return <App store={store} client={client} />;
+  return <App store={store} client={client} services={env} />;
 }

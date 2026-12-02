@@ -9,6 +9,8 @@ import {
   isBusy,
   reducer,
   type SessionView,
+  sessionSubtitle,
+  sessionTitle,
 } from './reducer.js';
 import { createStore } from './store.js';
 
@@ -352,6 +354,76 @@ describe('reducer: app state', () => {
     );
   });
 });
+
+describe('reducer: titles', () => {
+  const started = ev(1, 'session.started', {
+    agent: { id: 'mock', displayName: 'Mock' },
+    capabilities: caps,
+    workspace: { name: 'demo' },
+    model: 'fast',
+  });
+  const s1 = (state: AppState) => state.sessions.s1 as SessionView;
+
+  it('derives a title from the first prompt, else agent · workspace, else the agent id', () => {
+    expect(sessionTitle(s1(run([{ type: 'session.add', sessionId: 's1', agentId: 'm' }])))).toBe(
+      'm',
+    );
+    const base = run([event(started)]);
+    expect(sessionTitle(s1(base))).toBe('Mock · demo');
+    expect(sessionSubtitle(s1(base))).toBe('Mock · demo · fast');
+    const long = `  first\n  prompt ${'x'.repeat(80)}`;
+    const chat = run(
+      [
+        event(ev(2, 'message.delta', { messageId: 'a', role: 'assistant', text: 'hi' })),
+        event(ev(3, 'message.delta', { messageId: 'u', role: 'user', text: long })),
+      ],
+      base,
+    );
+    expect(sessionTitle(s1(chat))).toBe(`first prompt ${'x'.repeat(47)}…`);
+    expect(sessionSubtitle(emptySessionLike())).toBe('agent');
+  });
+
+  it('renames (trimmed), clears with an empty title, and ignores unknown sessions', () => {
+    const base = run([event(started)]);
+    const renamed = reducer(base, { type: 'session.rename', sessionId: 's1', title: '  Fix  ' });
+    expect(s1(renamed).title).toBe('Fix');
+    expect(sessionTitle(s1(renamed))).toBe('Fix');
+    expect(reducer(renamed, { type: 'session.rename', sessionId: 's1', title: 'Fix' })).toBe(
+      renamed,
+    );
+    const cleared = reducer(renamed, { type: 'session.rename', sessionId: 's1', title: ' ' });
+    expect(s1(cleared).title).toBeUndefined();
+    expect(reducer(base, { type: 'session.rename', sessionId: 'nope', title: 'x' })).toBe(base);
+  });
+
+  it('restores a saved title on add', () => {
+    const state = reducer(initialState, {
+      type: 'session.add',
+      sessionId: 's1',
+      agentId: 'mock',
+      title: 'Saved',
+    });
+    expect(s1(state).title).toBe('Saved');
+  });
+
+  it('removes a session (and the selection if it was active)', () => {
+    const state = run([
+      { type: 'session.add', sessionId: 's1', agentId: 'mock' },
+      { type: 'session.add', sessionId: 's2', agentId: 'mock', select: true },
+    ]);
+    const gone = reducer(state, { type: 'session.remove', sessionId: 's2' });
+    expect(gone.order).toEqual(['s1']);
+    expect(gone.activeSessionId).toBeUndefined();
+    const other = reducer(state, { type: 'session.remove', sessionId: 's1' });
+    expect(other.activeSessionId).toBe('s2');
+    expect(reducer(state, { type: 'session.remove', sessionId: 'nope' })).toBe(state);
+  });
+});
+
+function emptySessionLike(): SessionView {
+  return run([{ type: 'session.add', sessionId: 's1', agentId: 'agent' }]).sessions
+    .s1 as SessionView;
+}
 
 describe('createStore', () => {
   it('notifies subscribers only on change and supports unsubscribe', () => {

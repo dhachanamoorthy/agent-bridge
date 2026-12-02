@@ -14,13 +14,13 @@ Toolchain: pnpm 12, TypeScript 6.0 (TS 7.0 lacks the API dependency-cruiser need
 - [x] **Phase 3 — Server + context.** `startServer` (bind/Host/Origin rules, pairing, revoke, rate limit, heartbeat),
       `SessionManager` + `EventLog` (ring + JSONL), `loadChildAdapter`, `createFsContextService`, redacting
       logger, static PWA + CSP. See the packages' AGENTS.md.
-- [x] **Phase 4a — PWA core.** Preact 11 + Vite 8. `Transport` (hello, jittered backoff, `ping` heartbeat,
-      `wake()` on visibility/online/pageshow, terminal 4401/4400), pure idempotent reducer (seq dedupe, gap →
-      re-sync, truncated replay → `missed`), `Client` glue + session-id persistence, renderer registry +
-      fallback card + per-item error boundary, `controlsFor`, pairing (`#pair=<code>`, revoke → re-pair).
-      Minimal shell UI (agents, chat, composer). 39 KB gz. See `packages/pwa/AGENTS.md`.
-- [ ] **Phase 4b — PWA UI** (Sonnet): header, streaming markdown (marked + DOMPurify), tool/permission cards,
-      composer, context picker + chips, session drawer, SW + manifest, a11y, themes. size-limit ≤ 150 KB gz.
+- [x] **Phase 4a — PWA core.** Transport (backoff, `ping`, `wake()`), pure idempotent reducer, `Client`,
+      renderer registry + fallback, `controlsFor`, pairing. See `packages/pwa/AGENTS.md`.
+- [x] **Phase 4b — PWA UI.** Header (connection + Retry), drawer (history, new chat, rename, remove, theme),
+      model picker (`modelSwitch`), streaming markdown (marked + DOMPurify, copy buttons), tool/permission
+      cards, composer (drafts, chips, Ctrl/⌘+Enter), context picker (`files.search`, recents, `path:a-b`),
+      autoscroll + jump, SR announcer, SW offline shell + manifest + icons, light/dark/system. 73 KB gz;
+      `size` script + CI build/size step.
 - [ ] **Phase 5 — E2E** (Sonnet): Playwright (iPhone/Pixel, Chromium + WebKit) vs server + mock; reconnect
       spec must show zero lost/duplicate events; axe checks. Add CI job.
 - [ ] **Phase 6 — VS Code extension** (Opus): commands, status bar, settings, SecretStorage, trust gate,
@@ -32,14 +32,13 @@ Post-0.1: ACP adapter, headless CLI, generated codemap + check, skills, Open VSX
 
 ## Next
 
-Phase 4b. Session prompt:
+Phase 5. Session prompt:
 
-> Read AGENTS.md, docs/PROGRESS.md, packages/protocol/AGENTS.md and packages/pwa/AGENTS.md.
-> Implement Phase 4b (PWA UI) on top of the 4a core. Finish when `pnpm check` is green.
+> Read AGENTS.md, docs/PROGRESS.md and packages/pwa/AGENTS.md. Implement Phase 5 (Playwright E2E vs
+> server + mock adapter serving the built PWA). Finish when `pnpm check` and the E2E job are green.
 
 ## Known issues / notes
 
-- Unimplemented packages keep placeholder `index.ts` + smoke tests until their phase lands.
 - Contract decisions (Phase 2): a turn ends with `status` idle/error or `session.ended`; open messages/tool
   calls must be closed before it; `send` resolves on acceptance. Server can reuse `validateStream`.
 - Server records user prompts as `role: user` delta/done (`user-<n>`). `resume` is untestable until an
@@ -47,11 +46,15 @@ Phase 4b. Session prompt:
 - `sessions.list` deferred (4a): PWA keeps session ids per device, rebuilds via `sync(0)`; other devices can't
   discover them. `ping` added (0.2.0): browsers can't see ws pings; an older server's `unsupported` = alive.
 - No permission-resolved event: cards close on local answer, turn end or `not_found`; another device's answer
-  shows only at turn end. PWA build/size not in CI yet (4b); `main.tsx`/`browserSocket` covered only by E2E.
+  shows only at turn end. `main.tsx`, `sw/sw.ts`, `browserSocket` are covered only by E2E (Phase 5).
+- 4b deferrals: no syntax highlighting (copy only, bundle budget); no optimistic user bubble (draft kept until
+  `prompt.send` is accepted; the server echoes the prompt); no "resume" in the drawer (needs a resume id);
+  no current-editor/selection or AGENTS.md preselect in the picker (needs host API, Phase 6). SW needs a
+  secure context: plain-http Tailscale/LAN gets no offline shell (Tailscale Serve https does).
+- happy-dom breaks DOMPurify (NodeIterator); `markdown.test.ts` runs in jsdom (dev dep).
 - Pairing: HTTP `POST /api/pair {code, deviceName}` → `{deviceId, token, protocolVersion}`. Context ignores `DEFAULT_IGNORE` + passed patterns only; `.gitignore` is not read (vscode impl in Phase 6).
 - Server tests run the TS worker via `tsx` (dev dep); Phase 6 must bundle `child/worker` and pass `workerPath`.
-- Add workspace deps (e.g. server → context) only when actually imported, or knip fails.
-- `pnpm-workspace.yaml` `minimumReleaseAgeExclude` lists very new packages pnpm flagged; prune over time.
+- `pnpm-workspace.yaml` `minimumReleaseAgeExclude`: prune over time. Placeholder packages keep smoke tests.
 - Deviations from architecture §5–6: adapters emit `AgentEvent`; `respond(requestId, optionId)`;
   `StartOptions` = `{cwd, model?, resumeId?}`; `hello` carries `token`; `response` frame + `ErrorCode`.
 - Enums (status state, end reason, error code) are closed: adding a value is a major bump.

@@ -7,12 +7,13 @@ export default defineConfig({
       provider: 'v8',
       include: ['packages/*/src/**/*.{ts,tsx}'],
       // worker.ts runs only inside forked agent processes (exercised by child/adapter.integration.test.ts).
-      // main.tsx only wires browser globals into <Root> (covered by Phase 5 E2E).
+      // main.tsx and sw/sw.ts only bind browser/worker globals (covered by Phase 5 E2E).
       exclude: [
         '**/*.test.{ts,tsx}',
         '**/index.ts',
         'packages/server/src/child/worker.ts',
         'packages/pwa/src/main.tsx',
+        'packages/pwa/src/sw/sw.ts',
       ],
       thresholds: {
         lines: 75,
