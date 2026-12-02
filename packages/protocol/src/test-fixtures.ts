@@ -54,6 +54,7 @@ export const sampleCommandData: { [T in CommandType]: CommandData<T> } = {
   interrupt: { sessionId: 's1' },
   'permission.respond': { sessionId: 's1', requestId: 'r1', optionId: 'allow' },
   'agents.list': {},
+  ping: {},
   'files.search': { query: 'app', limit: 10 },
   sync: { sessionId: 's1', afterSeq: 0 },
 };

@@ -1,0 +1,181 @@
+import type { ContextRef } from '@agent-bridge/protocol';
+import { type KeyValueStore, loadSessions, saveSessions } from './state/persist.js';
+import type { AppState } from './state/reducer.js';
+import type { Store } from './state/store.js';
+import {
+  type Inbound,
+  RequestError,
+  Transport,
+  type TransportOptions,
+} from './transport/transport.js';
+
+function persistKey(state: AppState): string {
+  const live = state.order.filter((id) => !state.sessions[id]?.lost);
+  return `${live.join(',')}|${state.activeSessionId ?? ''}`;
+}
+
+export type ClientOptions = Omit<TransportOptions, 'onState' | 'onInbound' | 'onOpen'> & {
+  store: Store;
+  /** Where session ids are remembered across reloads. */
+  storage?: KeyValueStore;
+};
+
+/**
+ * Glue between the transport and the store: folds inbound events into state, re-syncs every known
+ * session after (re)connecting, and turns user intents into commands. All UI goes through here.
+ */
+export class Client {
+  readonly #store: Store;
+  readonly #transport: Transport;
+  readonly #unsubscribe: (() => void) | undefined;
+
+  constructor({ store, storage, ...transport }: ClientOptions) {
+    this.#store = store;
+    this.#transport = new Transport({
+      ...transport,
+      onState: (state) => store.dispatch({ type: 'connection', state }),
+      onInbound: (m) => this.#inbound(m),
+      onOpen: () => this.#opened(),
+    });
+    if (storage) {
+      const saved = loadSessions(storage);
+      for (const s of [...saved.sessions].reverse()) {
+        store.dispatch({ type: 'session.add', sessionId: s.id, agentId: s.agentId });
+      }
+      if (saved.active) store.dispatch({ type: 'session.select', sessionId: saved.active });
+      // Write only when the saved shape changes, not on every streamed event.
+      let lastKey = persistKey(store.getState());
+      this.#unsubscribe = store.subscribe(() => {
+        const next = store.getState();
+        const key = persistKey(next);
+        if (key !== lastKey) saveSessions(storage, next);
+        lastKey = key;
+      });
+    }
+  }
+
+  start(): void {
+    this.#transport.start();
+  }
+
+  stop(): void {
+    this.#transport.stop();
+    this.#unsubscribe?.();
+  }
+
+  /** Page visible again / network back. */
+  wake(): void {
+    this.#transport.wake();
+  }
+
+  select(sessionId: string | undefined): void {
+    this.#store.dispatch({ type: 'session.select', sessionId });
+  }
+
+  dismissNotice(): void {
+    this.#store.dispatch({ type: 'notice', text: undefined });
+  }
+
+  async createSession(agentId: string, model?: string): Promise<string | undefined> {
+    const data = model === undefined ? { agentId } : { agentId, model };
+    return this.#run(async () => {
+      const { sessionId } = await this.#transport.request('session.create', data);
+      this.#store.dispatch({ type: 'session.add', sessionId, agentId, select: true });
+      return sessionId;
+    });
+  }
+
+  /** Returns true when the server accepted the prompt (the draft can be cleared). */
+  async sendPrompt(sessionId: string, text: string, context?: ContextRef[]): Promise<boolean> {
+    const data = context?.length ? { sessionId, text, context } : { sessionId, text };
+    const ok = await this.#run(() => this.#transport.request('prompt.send', data));
+    return ok !== undefined;
+  }
+
+  async interrupt(sessionId: string): Promise<void> {
+    await this.#run(() => this.#transport.request('interrupt', { sessionId }));
+  }
+
+  async respond(sessionId: string, requestId: string, optionId: string): Promise<void> {
+    try {
+      await this.#transport.request('permission.respond', { sessionId, requestId, optionId });
+      this.#store.dispatch({ type: 'permission.answered', sessionId, requestId, optionId });
+    } catch (e) {
+      // Already answered elsewhere or the turn is over: the card can no longer be acted on.
+      if (e instanceof RequestError && (e.code === 'not_found' || e.code === 'bad_request')) {
+        this.#store.dispatch({ type: 'permission.closed', sessionId, requestId });
+      }
+      this.#notice(e);
+    }
+  }
+
+  async searchFiles(query: string, limit?: number): Promise<string[]> {
+    const data = limit === undefined ? { query } : { query, limit };
+    const result = await this.#run(() => this.#transport.request('files.search', data));
+    return result?.files.map((f) => f.path) ?? [];
+  }
+
+  async #run<T>(fn: () => Promise<T>): Promise<T | undefined> {
+    try {
+      return await fn();
+    } catch (e) {
+      this.#notice(e);
+      return undefined;
+    }
+  }
+
+  #notice(e: unknown): void {
+    const text =
+      e instanceof RequestError && e.code === 'disconnected'
+        ? 'Not connected to your computer. Retrying…'
+        : e instanceof Error
+          ? e.message
+          : 'Something went wrong';
+    this.#store.dispatch({ type: 'notice', text });
+  }
+
+  #inbound(m: Inbound): void {
+    if (m.kind === 'event') {
+      this.#store.dispatch({ type: 'event', event: m.event });
+      this.#resyncIfGap(m.event.sessionId);
+    } else {
+      // Unknown types get a fallback card; invalid payloads only advance seq.
+      this.#store.dispatch({
+        type: 'foreign',
+        envelope: m.envelope,
+        render: m.reason === 'unknown',
+      });
+      this.#resyncIfGap(m.envelope.sessionId);
+    }
+  }
+
+  #resyncIfGap(sessionId: string): void {
+    const s = this.#store.getState().sessions[sessionId];
+    if (s?.needsSync && !s.syncing) void this.#sync(sessionId);
+  }
+
+  #opened(): void {
+    void this.#transport.request('agents.list', {}).then(
+      ({ agents }) => this.#store.dispatch({ type: 'agents', agents }),
+      (e: unknown) => this.#notice(e),
+    );
+    const { sessions, order } = this.#store.getState();
+    for (const id of order) if (!sessions[id]?.lost) void this.#sync(id);
+  }
+
+  async #sync(sessionId: string): Promise<void> {
+    const s = this.#store.getState().sessions[sessionId];
+    if (!s) return;
+    this.#store.dispatch({ type: 'sync.started', sessionId });
+    try {
+      await this.#transport.request('sync', { sessionId, afterSeq: s.lastSeq });
+    } catch (e) {
+      if (e instanceof RequestError && e.code === 'not_found') {
+        this.#store.dispatch({ type: 'session.lost', sessionId, message: e.message });
+      }
+      // Disconnects are retried by the next `onOpen`.
+    } finally {
+      this.#store.dispatch({ type: 'sync.done', sessionId });
+    }
+  }
+}

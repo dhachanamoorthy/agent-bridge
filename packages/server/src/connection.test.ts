@@ -134,6 +134,11 @@ describe('Connection: commands', () => {
     });
   });
 
+  it('answers ping', async () => {
+    const { c } = await authed();
+    expect(await c.call('ping', {})).toMatchObject({ ok: true, result: {} });
+  });
+
   it('lists agents and searches files', async () => {
     const { c } = await authed();
     expect(await c.call('agents.list')).toMatchObject({

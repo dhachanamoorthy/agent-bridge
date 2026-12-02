@@ -22,6 +22,7 @@ export {
   type EventType,
   eventData,
   isEventType,
+  LooseEnvelope,
   ProtocolEvent,
 } from './events.js';
 export { protocolJsonSchema } from './json-schema.js';

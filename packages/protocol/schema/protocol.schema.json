@@ -1,5 +1,5 @@
 {
-  "version": "0.1.0",
+  "version": "0.2.0",
   "event": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "oneOf": [
@@ -1533,6 +1533,29 @@
               "sessionId",
               "afterSeq"
             ]
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "data"
+        ]
+      },
+      {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "type": {
+            "type": "string",
+            "const": "ping"
+          },
+          "data": {
+            "type": "object",
+            "properties": {}
           }
         },
         "required": [

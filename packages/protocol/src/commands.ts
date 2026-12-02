@@ -63,6 +63,9 @@ const SyncResult = z.object({
   lastSeq: z.int().nonnegative(),
 });
 
+/** Liveness probe. Browsers cannot see WebSocket ping frames, so clients ping at the app level. */
+const Ping = z.object({});
+
 const Empty = z.object({});
 
 /** Registry of command types -> request and result schemas. A new type also goes in `Command` (tests enforce). */
@@ -75,6 +78,7 @@ export const commandSchemas = {
   'agents.list': { data: AgentsList, result: AgentsListResult },
   'files.search': { data: FilesSearch, result: FilesSearchResult },
   sync: { data: Sync, result: SyncResult },
+  ping: { data: Ping, result: Empty },
 } as const;
 
 export type CommandType = keyof typeof commandSchemas;
@@ -99,6 +103,7 @@ export const Command = z.discriminatedUnion('type', [
   CommandHeader.extend({ type: z.literal('agents.list'), data: AgentsList }),
   CommandHeader.extend({ type: z.literal('files.search'), data: FilesSearch }),
   CommandHeader.extend({ type: z.literal('sync'), data: Sync }),
+  CommandHeader.extend({ type: z.literal('ping'), data: Ping }),
 ]);
 export type Command = z.infer<typeof Command>;
 

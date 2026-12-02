@@ -1,0 +1,247 @@
+/* Minimal core styles. Phase 4b replaces these with the full design system and themes. */
+:root {
+  --bg: #ffffff;
+  --fg: #1b1b1f;
+  --muted: #6b6b76;
+  --surface: #f3f3f6;
+  --border: #dcdce3;
+  --accent: #3b5bdb;
+  --danger: #c92a2a;
+  --ok: #2b8a3e;
+  --radius: 10px;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: var(--fg);
+  background: var(--bg);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #141417;
+    --fg: #ececf1;
+    --muted: #9a9aa6;
+    --surface: #1f1f24;
+    --border: #33333b;
+    --accent: #748ffc;
+    --danger: #ff8787;
+    --ok: #69db7c;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.app {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.header-title {
+  flex: 1;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.conn {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.conn-open {
+  color: var(--ok);
+}
+
+.conn-failed {
+  color: var(--danger);
+}
+
+.home,
+.session,
+.pairing {
+  flex: 1;
+  padding: 16px;
+  overflow-y: auto;
+}
+
+.pairing form {
+  display: grid;
+  gap: 8px;
+  max-width: 360px;
+}
+
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 10px 12px;
+  min-height: 44px;
+}
+
+.btn {
+  font: inherit;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 16px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: inherit;
+}
+
+.btn:disabled {
+  opacity: 0.5;
+}
+
+.btn-primary,
+.btn-allow {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.btn-deny {
+  color: var(--danger);
+}
+
+.btn-ghost {
+  background: none;
+  border: none;
+}
+
+.btn-row {
+  width: 100%;
+  text-align: left;
+}
+
+.list {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.timeline {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 12px;
+}
+
+.msg-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.msg-user .msg-text {
+  background: var(--surface);
+  border-radius: var(--radius);
+  padding: 8px 12px;
+  margin-left: 15%;
+}
+
+.card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 8px 12px;
+}
+
+.card summary {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  min-height: 32px;
+  cursor: pointer;
+}
+
+.card-title {
+  font-weight: 600;
+  margin: 0;
+}
+
+.card-hint,
+.status {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.card-status {
+  margin-left: auto;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.card-body {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 40vh;
+  overflow: auto;
+  font-size: 0.85rem;
+}
+
+.card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.card-permission {
+  border-color: var(--accent);
+}
+
+.notice,
+.error {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--danger);
+  padding: 8px 16px;
+}
+
+.composer {
+  display: flex;
+  gap: 8px;
+  padding: 8px 16px;
+  border-top: 1px solid var(--border);
+}
+
+.composer textarea {
+  flex: 1;
+  resize: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none;
+    animation: none;
+  }
+}

@@ -5,23 +5,20 @@ Toolchain: pnpm 12, TypeScript 6.0 (TS 7.0 lacks the API dependency-cruiser need
 
 ## Status
 
-- [x] **Phase 0 — Scaffold + guardrails.** Workspace, biome, depcruise boundaries (verified: pwa→server fails),
-      knip, vitest projects + coverage, lefthook, CI, AGENTS.md, ADRs 0001–0007.
-- [x] **Phase 1 — Protocol. FROZEN v0 (`PROTOCOL_VERSION` 0.1.0).** zod 4 schemas for envelope, 9 events,
-      8 commands (+ typed results), `response` frame, `ContextRef`, `Capabilities`; tolerant parsers
-      (`ok`/`unknown`/`invalid`); `AgentAdapter`/`AgentSession`; JSON Schema snapshot; 100% coverage (gate 90%).
-      See `packages/protocol/AGENTS.md`.
-- [x] **Phase 2 — Mock adapter + testkit.** `runAdapterContract(name, opts)` (metadata, lifecycle, turns,
-      permissions, interrupt, dispose), pure `validateStream`, `EventRecorder`; mock DSL
-      (`text, delay, tool, permission, error, hang`) + scenarios `hello, slow-stream, tool-heavy,
-      permission-storm, hang, error, crash`; `timeScale`. Contract text in `packages/adapter-testkit/AGENTS.md`.
-- [x] **Phase 3 — Server + context.** `startServer` (node:http + ws): bind/Host/Origin rules, `POST /api/pair`
-      (one-time code → hashed `ab1_` token), revoke closes sockets, failure rate limit, hello timeout,
-      heartbeat; `SessionManager` + `EventLog` (ring + JSONL, atomic replay); `loadChildAdapter` (one forked
-      worker per session; testkit passes through it); `createFsContextService` (realpath confinement, ignore
-      rules, search); redacting logger; static PWA + CSP. `pnpm test:integration`. See the packages' AGENTS.md.
-- [ ] **Phase 4a — PWA core** (Sonnet): transport (backoff, heartbeat, visibility reconnect, sync), pure
-      reducer, renderer registry + fallback card, capability-driven controls, pairing screen.
+- [x] **Phase 0 — Scaffold + guardrails.** Workspace, biome, depcruise, knip, vitest + coverage, lefthook, CI,
+      AGENTS.md, ADRs 0001–0007.
+- [x] **Phase 1 — Protocol v0** (`PROTOCOL_VERSION` 0.2.0; 4a added `ping`). zod 4 schemas, 9 events, 9 commands,
+      tolerant parsers, adapter interfaces, JSON Schema snapshot. See `packages/protocol/AGENTS.md`.
+- [x] **Phase 2 — Mock adapter + testkit.** `runAdapterContract`, `validateStream`, mock DSL + scenarios
+      (`hello, slow-stream, tool-heavy, permission-storm, hang, error, crash`). See `packages/adapter-testkit/AGENTS.md`.
+- [x] **Phase 3 — Server + context.** `startServer` (bind/Host/Origin rules, pairing, revoke, rate limit, heartbeat),
+      `SessionManager` + `EventLog` (ring + JSONL), `loadChildAdapter`, `createFsContextService`, redacting
+      logger, static PWA + CSP. See the packages' AGENTS.md.
+- [x] **Phase 4a — PWA core.** Preact 11 + Vite 8. `Transport` (hello, jittered backoff, `ping` heartbeat,
+      `wake()` on visibility/online/pageshow, terminal 4401/4400), pure idempotent reducer (seq dedupe, gap →
+      re-sync, truncated replay → `missed`), `Client` glue + session-id persistence, renderer registry +
+      fallback card + per-item error boundary, `controlsFor`, pairing (`#pair=<code>`, revoke → re-pair).
+      Minimal shell UI (agents, chat, composer). 39 KB gz. See `packages/pwa/AGENTS.md`.
 - [ ] **Phase 4b — PWA UI** (Sonnet): header, streaming markdown (marked + DOMPurify), tool/permission cards,
       composer, context picker + chips, session drawer, SW + manifest, a11y, themes. size-limit ≤ 150 KB gz.
 - [ ] **Phase 5 — E2E** (Sonnet): Playwright (iPhone/Pixel, Chromium + WebKit) vs server + mock; reconnect
@@ -35,26 +32,26 @@ Post-0.1: ACP adapter, headless CLI, generated codemap + check, skills, Open VSX
 
 ## Next
 
-Phase 4a. Session prompt:
+Phase 4b. Session prompt:
 
-> Read AGENTS.md, docs/PROGRESS.md, packages/protocol/AGENTS.md and packages/server/AGENTS.md.
-> Implement Phase 4a (PWA core) against the protocol. Finish when `pnpm check` is green.
+> Read AGENTS.md, docs/PROGRESS.md, packages/protocol/AGENTS.md and packages/pwa/AGENTS.md.
+> Implement Phase 4b (PWA UI) on top of the 4a core. Finish when `pnpm check` is green.
 
 ## Known issues / notes
 
-- Packages not yet implemented still have placeholder `index.ts` + smoke tests; replace them as each phase lands.
+- Unimplemented packages keep placeholder `index.ts` + smoke tests until their phase lands.
 - Contract decisions (Phase 2): a turn ends with `status` idle/error or `session.ended`; open messages/tool
   calls must be closed before it; `send` resolves on acceptance. Server can reuse `validateStream`.
 - Server records user prompts as `role: user` delta/done (`user-<n>`). `resume` is untestable until an
   agent-native resume id reaches the client.
-- No `sessions.list` command: a second device cannot discover sessions it did not create (PWA must persist ids).
-  Adding it is a minor protocol bump — decide in Phase 4a.
+- `sessions.list` deferred (4a): PWA keeps session ids per device, rebuilds via `sync(0)`; other devices can't
+  discover them. `ping` added (0.2.0): browsers can't see ws pings; an older server's `unsupported` = alive.
+- No permission-resolved event: cards close on local answer, turn end or `not_found`; another device's answer
+  shows only at turn end. PWA build/size not in CI yet (4b); `main.tsx`/`browserSocket` covered only by E2E.
 - Pairing: HTTP `POST /api/pair {code, deviceName}` → `{deviceId, token, protocolVersion}`. Context ignores `DEFAULT_IGNORE` + passed patterns only; `.gitignore` is not read (vscode impl in Phase 6).
 - Server tests run the TS worker via `tsx` (dev dep); Phase 6 must bundle `child/worker` and pass `workerPath`.
 - Add workspace deps (e.g. server → context) only when actually imported, or knip fails.
 - `pnpm-workspace.yaml` `minimumReleaseAgeExclude` lists very new packages pnpm flagged; prune over time.
-- Phase 1 deviations from architecture §5–6 (sketch, not ADR): adapters emit `AgentEvent` (no envelope);
-  `AgentSession.respond(requestId, optionId)` instead of `allow: boolean`, since `permission.request`
-  carries options; `StartOptions` = `{cwd, model?, resumeId?}`; `hello` carries the device `token`;
-  added `response` frame + `ErrorCode`. Phase 3 may refine `hello`/auth fields (minor bump if additive).
+- Deviations from architecture §5–6: adapters emit `AgentEvent`; `respond(requestId, optionId)`;
+  `StartOptions` = `{cwd, model?, resumeId?}`; `hello` carries `token`; `response` frame + `ErrorCode`.
 - Enums (status state, end reason, error code) are closed: adding a value is a major bump.

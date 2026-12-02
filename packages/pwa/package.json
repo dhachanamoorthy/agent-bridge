@@ -3,14 +3,19 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Mobile chat client (Preact + Vite).",
-  "exports": {
-    ".": "./src/index.ts"
-  },
+  "description": "Mobile chat client (Preact + Vite). Built to dist/ and served by the server as static files.",
   "scripts": {
+    "dev": "vite",
+    "build": "vite build",
     "typecheck": "tsc -p ."
   },
   "dependencies": {
-    "@agent-bridge/protocol": "workspace:*"
+    "@agent-bridge/protocol": "workspace:*",
+    "preact": "11.2.0"
+  },
+  "devDependencies": {
+    "@preact/preset-vite": "2.10.6",
+    "happy-dom": "21.0.4",
+    "vite": "8.3.8"
   }
 }

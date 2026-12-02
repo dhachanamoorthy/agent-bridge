@@ -169,6 +169,9 @@ export class Connection {
         this.#ok(cmd.id, { files: paths.map((path) => ({ path })) });
         return;
       }
+      case 'ping':
+        this.#ok(cmd.id, {});
+        return;
       case 'sync': {
         // Replay, then the response, then live events: all synchronous, so nothing interleaves.
         const lastSeq = this.#subscribe(cmd.data.sessionId, cmd.data.afterSeq);

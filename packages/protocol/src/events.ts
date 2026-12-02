@@ -120,6 +120,7 @@ export const LooseEnvelope = EnvelopeHeader.extend({
   data: z.unknown(),
   raw: z.unknown().optional(),
 });
+export type LooseEnvelope = z.infer<typeof LooseEnvelope>;
 
 /** Agent's original payload, for debugging and renderers that want it. */
 const raw = z.unknown().optional();
