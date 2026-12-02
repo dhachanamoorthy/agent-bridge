@@ -1,6 +1,7 @@
 packages:
   - packages/*
 allowBuilds:
+  esbuild: true
   lefthook: true
 minimumReleaseAgeExclude:
   - globster@1.0.0

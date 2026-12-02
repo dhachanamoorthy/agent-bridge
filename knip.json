@@ -5,6 +5,10 @@
     "packages/*": {
       "entry": ["src/index.{ts,tsx}"],
       "project": ["src/**/*.{ts,tsx}"]
+    },
+    "packages/server": {
+      "entry": ["src/child/worker.ts"],
+      "project": ["src/**/*.ts"]
     }
   }
 }

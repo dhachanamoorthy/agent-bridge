@@ -3,11 +3,12 @@
  * "only" rules: a package may import other workspace packages only from its allow-list.
  */
 const pkg = (name) => `^packages/${name}/`;
-const onlyMay = (from, allowed, comment) => ({
-  name: `${from}-boundary`,
+const TEST = '\\.test\\.tsx?$';
+const onlyMay = (from, allowed, comment, { tests = false } = {}) => ({
+  name: `${from}${tests ? '-test' : ''}-boundary`,
   comment,
   severity: 'error',
-  from: { path: pkg(from) },
+  from: tests ? { path: `${pkg(from)}.*${TEST}` } : { path: pkg(from) },
   to: { path: `^packages/(?!(${[from, ...allowed].join('|')})/)[^/]+/` },
 });
 
@@ -15,7 +16,16 @@ module.exports = {
   forbidden: [
     onlyMay('protocol', [], 'protocol depends on no other package'),
     onlyMay('context', ['protocol'], 'context may import only protocol'),
-    onlyMay('server', ['protocol', 'context'], 'server may import only protocol and context'),
+    {
+      ...onlyMay('server', ['protocol', 'context'], 'server may import only protocol and context'),
+      from: { path: pkg('server'), pathNot: TEST },
+    },
+    onlyMay(
+      'server',
+      ['protocol', 'context', 'adapter-mock', 'adapter-testkit'],
+      'server tests may additionally drive the mock adapter and the testkit',
+      { tests: true },
+    ),
     onlyMay('pwa', ['protocol'], 'pwa may import only protocol — never server or adapters'),
     onlyMay('adapter-testkit', ['protocol'], 'testkit may import only protocol'),
     {

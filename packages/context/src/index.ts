@@ -1,4 +1,10 @@
-import { PROTOCOL_VERSION } from '@agent-bridge/protocol';
-
-/** Placeholder until this package is implemented (see docs/PROGRESS.md). */
-export const CONTEXT_PROTOCOL = PROTOCOL_VERSION;
+export { createIgnoreMatcher, DEFAULT_IGNORE, type IgnoreMatcher } from './ignore.js';
+export {
+  ContextError,
+  type ContextErrorCode,
+  type ContextService,
+  createFsContextService,
+  type FsContextOptions,
+  matchTier,
+  type WorkspaceRoot,
+} from './service.js';

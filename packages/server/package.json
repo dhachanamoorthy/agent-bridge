@@ -11,6 +11,14 @@
     "typecheck": "tsc -p ."
   },
   "dependencies": {
-    "@agent-bridge/protocol": "workspace:*"
+    "@agent-bridge/context": "workspace:*",
+    "@agent-bridge/protocol": "workspace:*",
+    "ws": "8.23.1"
+  },
+  "devDependencies": {
+    "@agent-bridge/adapter-mock": "workspace:*",
+    "@agent-bridge/adapter-testkit": "workspace:*",
+    "@types/ws": "8.18.2",
+    "tsx": "4.23.15"
   }
 }

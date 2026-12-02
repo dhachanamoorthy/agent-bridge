@@ -20,6 +20,7 @@ login. Full design: `docs/architecture.md` (read only when a fact below is missi
 | Full gate (CI)       | `pnpm check` — biome, tsc, depcruise, knip, vitest + coverage              |
 | Fast gate            | `pnpm check:fast` (no coverage; runs on pre-push)                          |
 | Tests only           | `pnpm test` · one package: `pnpm vitest run --project @agent-bridge/<pkg>` |
+| Integration tests    | `pnpm test:integration` (`*.integration.test.ts`: real sockets/processes)  |
 | Auto-fix lint/format | `pnpm format`                                                              |
 | Boundaries only      | `pnpm deps`                                                                |
 
