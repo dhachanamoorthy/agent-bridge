@@ -21,6 +21,7 @@ login. Full design: `docs/architecture.md` (read only when a fact below is missi
 | Fast gate            | `pnpm check:fast` (no coverage; runs on pre-push)                          |
 | Tests only           | `pnpm test` · one package: `pnpm vitest run --project @agent-bridge/<pkg>` |
 | Integration tests    | `pnpm test:integration` (`*.integration.test.ts`: real sockets/processes)  |
+| E2E (Playwright)     | `pnpm test:e2e` (builds the PWA; see `e2e/AGENTS.md`)                      |
 | Auto-fix lint/format | `pnpm format`                                                              |
 | Boundaries only      | `pnpm deps`                                                                |
 
@@ -38,6 +39,7 @@ login. Full design: `docs/architecture.md` (read only when a fact below is missi
 | `vscode-extension`    | Thin host: commands, pairing QR, spawns server                                | anything                      |
 
 Boundaries are enforced by `.dependency-cruiser.cjs`; a violation fails `pnpm check`.
+`e2e/` (`@agent-bridge/e2e`) holds the Playwright suite; it is a test harness, not a product package.
 
 ## Hard rules (checkable)
 
