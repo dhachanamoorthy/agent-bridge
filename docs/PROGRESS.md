@@ -11,8 +11,10 @@ Toolchain: pnpm 12, TypeScript 6.0 (TS 7.0 lacks the API dependency-cruiser need
       8 commands (+ typed results), `response` frame, `ContextRef`, `Capabilities`; tolerant parsers
       (`ok`/`unknown`/`invalid`); `AgentAdapter`/`AgentSession`; JSON Schema snapshot; 100% coverage (gate 90%).
       See `packages/protocol/AGENTS.md`.
-- [ ] **Phase 2 — Mock adapter + testkit** (Sonnet): `runAdapterContract(factory)`; mock scenario DSL
-      (`text, delay, tool, permission, error, hang`), scenarios `hello, slow-stream, tool-heavy, permission-storm`.
+- [x] **Phase 2 — Mock adapter + testkit.** `runAdapterContract(name, opts)` (metadata, lifecycle, turns,
+      permissions, interrupt, dispose), pure `validateStream`, `EventRecorder`; mock DSL
+      (`text, delay, tool, permission, error, hang`) + scenarios `hello, slow-stream, tool-heavy,
+      permission-storm, hang, error, crash`; `timeScale`. Contract text in `packages/adapter-testkit/AGENTS.md`.
 - [ ] **Phase 3 — Server + context** (Opus): node:http + ws, bind rules, Origin check, pairing code → per-device
       token (hashed), revoke, rate limit; child-process sessions; event log (ring + JSONL) + `sync`; context
       resolution with traversal rejection; redacting logger; static PWA serving. Add `test:integration`.
@@ -31,14 +33,18 @@ Post-0.1: ACP adapter, headless CLI, generated codemap + check, skills, Open VSX
 
 ## Next
 
-Phase 2. Session prompt:
+Phase 3. Session prompt:
 
-> Read AGENTS.md, docs/PROGRESS.md and packages/protocol/AGENTS.md. Implement Phase 2 (mock adapter +
-> testkit). Validate every adapter output with `parseAgentEvent`. Finish when `pnpm check` is green.
+> Read AGENTS.md, docs/PROGRESS.md, packages/protocol/AGENTS.md and packages/adapter-testkit/AGENTS.md.
+> Implement Phase 3 (server + context) against the mock adapter. Finish when `pnpm check` is green.
 
 ## Known issues / notes
 
-- Packages currently contain placeholder `index.ts` + smoke tests; replace them as each phase lands.
+- Packages not yet implemented still have placeholder `index.ts` + smoke tests; replace them as each phase lands.
+- Contract decisions (Phase 2): a turn ends with `status` idle/error or `session.ended`; open messages/tool
+  calls must be closed before it; `send` resolves on acceptance. Server can reuse `validateStream`.
+- Open for Phase 3: adapters do not echo the user prompt — the server must record it (e.g. a `role: user`
+  `message.delta`/`done` pair). `resume` is untestable until an agent-native resume id reaches the client.
 - Add workspace deps (e.g. server → context) only when actually imported, or knip fails.
 - `pnpm-workspace.yaml` `minimumReleaseAgeExclude` lists very new packages pnpm flagged; prune over time.
 - Phase 1 deviations from architecture §5–6 (sketch, not ADR): adapters emit `AgentEvent` (no envelope);

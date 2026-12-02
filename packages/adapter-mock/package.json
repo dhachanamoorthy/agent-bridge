@@ -12,5 +12,8 @@
   },
   "dependencies": {
     "@agent-bridge/protocol": "workspace:*"
+  },
+  "devDependencies": {
+    "@agent-bridge/adapter-testkit": "workspace:*"
   }
 }

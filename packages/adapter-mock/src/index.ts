@@ -1,4 +1,13 @@
-import { PROTOCOL_VERSION } from '@agent-bridge/protocol';
-
-/** Placeholder until this package is implemented (see docs/PROGRESS.md). */
-export const ADAPTER_MOCK_PROTOCOL = PROTOCOL_VERSION;
+export { createMockAdapter, type MockAdapterOptions } from './adapter.js';
+export {
+  DEFAULT_PERMISSION_OPTIONS,
+  delay,
+  error,
+  hang,
+  permission,
+  type Scenario,
+  type Step,
+  text,
+  tool,
+} from './dsl.js';
+export { scenarios } from './scenarios.js';
