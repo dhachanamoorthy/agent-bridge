@@ -3,11 +3,14 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Event schema, validators and version \u2014 the single source of truth.",
+  "description": "Event schema, validators and version — the single source of truth.",
   "exports": {
     ".": "./src/index.ts"
   },
   "scripts": {
     "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "zod": "4.6.7"
   }
 }

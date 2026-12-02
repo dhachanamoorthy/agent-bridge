@@ -7,7 +7,7 @@ The rules in `AGENTS.md` → "Hard rules" are the canonical list. This file reco
 | Package import boundaries (PWA → protocol only, adapters isolated) | `.dependency-cruiser.cjs` in `pnpm check`                    |
 | No `any`, no `!`, no `console`, type-only imports                  | `biome.json` in `pnpm check`                                 |
 | No unused files, exports or dependencies                           | `knip` in `pnpm check`                                       |
-| Wire shapes validated; unknown types/fields tolerated              | protocol unit + snapshot tests (Phase 1)                     |
+| Wire shapes validated; unknown types/fields tolerated              | `packages/protocol` parse + JSON Schema snapshot tests       |
 | Monotonic `seq`, lossless `sync` replay                            | server integration + Playwright reconnect spec (Phases 3, 5) |
 | Context paths confined to workspace roots                          | context table tests (Phase 3)                                |
 | No unauthenticated listener, Origin checked                        | server integration tests (Phase 3)                           |
@@ -15,4 +15,5 @@ The rules in `AGENTS.md` → "Hard rules" are the canonical list. This file reco
 | PWA ≤ 150 KB gzipped                                               | `size-limit` (Phase 4b)                                      |
 
 Protocol versioning: semver in `PROTOCOL_VERSION`. Adding an optional field or event type = minor;
-removing/renaming/changing meaning = major and needs an ADR.
+removing/renaming/changing meaning, or adding an enum value (old clients reject it), = major and needs an ADR.
+The snapshot `packages/protocol/schema/protocol.schema.json` makes every wire change visible in review.
