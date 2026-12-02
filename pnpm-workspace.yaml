@@ -1,0 +1,7 @@
+packages:
+  - packages/*
+allowBuilds:
+  lefthook: true
+minimumReleaseAgeExclude:
+  - globster@1.0.0
+  - knip@6.50.0

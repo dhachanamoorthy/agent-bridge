@@ -1,0 +1,16 @@
+{
+  "name": "@agent-bridge/context",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Resolves workspace context references and searches files (host side).",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@agent-bridge/protocol": "workspace:*"
+  }
+}

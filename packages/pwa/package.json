@@ -1,0 +1,16 @@
+{
+  "name": "@agent-bridge/pwa",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Mobile chat client (Preact + Vite).",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@agent-bridge/protocol": "workspace:*"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "name": "@agent-bridge/vscode-extension",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Thin VS Code host: commands, pairing webview, packaging.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@agent-bridge/protocol": "workspace:*"
+  }
+}

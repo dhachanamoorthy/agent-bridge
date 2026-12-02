@@ -1,0 +1,16 @@
+{
+  "name": "@agent-bridge/server",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "HTTP + WebSocket server: pairing/auth, event log, session manager.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@agent-bridge/protocol": "workspace:*"
+  }
+}

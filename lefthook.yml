@@ -1,0 +1,9 @@
+pre-commit:
+  commands:
+    biome:
+      glob: "*.{js,ts,tsx,json,jsonc,css}"
+      run: pnpm biome check --no-errors-on-unmatched {staged_files}
+pre-push:
+  commands:
+    check:
+      run: pnpm check:fast

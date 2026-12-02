@@ -1,0 +1,16 @@
+{
+  "name": "@agent-bridge/adapter-claude-code",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Claude Code adapter (Claude Agent SDK).",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@agent-bridge/protocol": "workspace:*"
+  }
+}

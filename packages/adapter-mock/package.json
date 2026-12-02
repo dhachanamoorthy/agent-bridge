@@ -1,0 +1,16 @@
+{
+  "name": "@agent-bridge/adapter-mock",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Scripted fake agent for development and tests.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@agent-bridge/protocol": "workspace:*"
+  }
+}
