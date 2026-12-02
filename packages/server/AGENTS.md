@@ -30,7 +30,8 @@ Imports `protocol` and `context` only (tests may also use `adapter-mock` and `ad
 ## Running agents
 
 `loadChildAdapter({ module, exportName, options, env })` forks `child/worker` with a minimal env (PATH, HOME,
-…, plus `env`). From source the worker is `.ts` and is run with `--import tsx` (dev only); Phase 6 bundles a JS
-worker and passes `workerPath`/`execArgv`. A worker exit becomes `session.ended { reason: 'error' }`.
+…, plus `env`). From source the worker is `.ts` and is run with `--import tsx` (dev only); the extension bundles a JS
+worker and passes `workerPath` (then `import.meta` is never read). A worker exit becomes `session.ended { reason: 'error' }`. If the session's JSONL log cannot be opened,
+`create` disposes the just-started agent and fails with `internal`.
 
 Tests: `*.integration.test.ts` use real sockets and child processes (`pnpm test:integration`).

@@ -14,16 +14,18 @@ login. Full design: `docs/architecture.md` (read only when a fact below is missi
 
 ## Commands
 
-| Task                 | Command                                                                    |
-| -------------------- | -------------------------------------------------------------------------- |
-| Install              | `pnpm install` (Node ≥22, pnpm ≥10)                                        |
-| Full gate (CI)       | `pnpm check` — biome, tsc, depcruise, knip, vitest + coverage              |
-| Fast gate            | `pnpm check:fast` (no coverage; runs on pre-push)                          |
-| Tests only           | `pnpm test` · one package: `pnpm vitest run --project @agent-bridge/<pkg>` |
-| Integration tests    | `pnpm test:integration` (`*.integration.test.ts`: real sockets/processes)  |
-| E2E (Playwright)     | `pnpm test:e2e` (builds the PWA; see `e2e/AGENTS.md`)                      |
-| Auto-fix lint/format | `pnpm format`                                                              |
-| Boundaries only      | `pnpm deps`                                                                |
+| Task                 | Command                                                                      |
+| -------------------- | ---------------------------------------------------------------------------- |
+| Install              | `pnpm install` (Node ≥22, pnpm ≥10)                                          |
+| Full gate (CI)       | `pnpm check` — biome, tsc, depcruise, knip, vitest + coverage                |
+| Fast gate            | `pnpm check:fast` (no coverage; runs on pre-push)                            |
+| Tests only           | `pnpm test` · one package: `pnpm vitest run --project @agent-bridge/<pkg>`   |
+| Integration tests    | `pnpm test:integration` (`*.integration.test.ts`: real sockets/processes)    |
+| E2E (Playwright)     | `pnpm test:e2e` (builds the PWA; see `e2e/AGENTS.md`)                        |
+| Extension (VS Code)  | `pnpm test:vscode` (real VS Code; see `packages/vscode-extension/AGENTS.md`) |
+| Package .vsix        | `pnpm package:vsix`                                                          |
+| Auto-fix lint/format | `pnpm format`                                                                |
+| Boundaries only      | `pnpm deps`                                                                  |
 
 ## Package map (`packages/`, all named `@agent-bridge/<dir>`)
 

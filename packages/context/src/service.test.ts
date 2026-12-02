@@ -3,7 +3,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { ContextRef } from '@agent-bridge/protocol';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { ContextError, type ContextService, createFsContextService, matchTier } from './service.js';
+import {
+  ContextError,
+  type ContextService,
+  createFsContextService,
+  matchTier,
+  rankPaths,
+} from './service.js';
 
 let base: string;
 let ws: string;
@@ -184,5 +190,18 @@ describe('matchTier', () => {
     ['src/x.ts', '  ', 0],
   ])('%s ~ %j = %s', (path, q, tier) => {
     expect(matchTier(path, q)).toBe(tier);
+  });
+});
+
+describe('rankPaths', () => {
+  it('ranks by tier, then length, then name, and applies the limit', () => {
+    const paths = ['src/myapp.ts', 'lib/app.ts', 'src/app.ts', 'a/p/p.md', 'zzz.ts'];
+    expect(rankPaths(paths, 'app', 10)).toEqual([
+      'lib/app.ts',
+      'src/app.ts',
+      'src/myapp.ts',
+      'a/p/p.md',
+    ]);
+    expect(rankPaths(paths, 'app', 1)).toEqual(['lib/app.ts']);
   });
 });

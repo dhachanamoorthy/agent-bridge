@@ -121,11 +121,20 @@ export class SessionManager {
       ...(this.#opts.logDir ? { file: join(this.#opts.logDir, `${id}.jsonl`) } : {}),
       ...(this.#opts.now ? { now: this.#opts.now } : {}),
     };
+    let log: EventLog;
+    try {
+      log = new EventLog(logOpts);
+    } catch (e) {
+      // The agent is already running: do not leave its process behind.
+      await session.dispose().catch(() => undefined);
+      this.#log.error('event log failed to open', { agentId: adapter.id, error: e });
+      throw new ServerError('internal', `cannot open the session log: ${errorMessage(e)}`);
+    }
     const managed: Managed = {
       id,
       adapter,
       session,
-      log: new EventLog(logOpts),
+      log,
       listeners: new Set(),
       turnActive: false,
       ended: false,

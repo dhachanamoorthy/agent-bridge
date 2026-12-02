@@ -52,9 +52,10 @@ function defaultWorker(): { path: string; execArgv: string[] } {
 }
 
 function spawnWorker(opts: ChildAdapterOptions, cwd: string | undefined): ChildProcess {
-  const fallback = defaultWorker();
-  const child = fork(opts.workerPath ?? fallback.path, [], {
-    execArgv: opts.execArgv ?? (opts.workerPath ? [] : fallback.execArgv),
+  // Only the source layout needs `import.meta`; a bundled host passes `workerPath`.
+  const worker = opts.workerPath ? { path: opts.workerPath, execArgv: [] } : defaultWorker();
+  const child = fork(worker.path, [], {
+    execArgv: opts.execArgv ?? worker.execArgv,
     env: minimalEnv(opts.env),
     stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
     serialization: 'json',

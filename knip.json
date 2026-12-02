@@ -9,6 +9,12 @@
     "packages/server": {
       "entry": ["src/child/worker.ts"],
       "project": ["src/**/*.ts"]
+    },
+    "packages/vscode-extension": {
+      "entry": ["src/vscode/extension.ts", "test/*.test.ts", "scripts/*.mjs", ".vscode-test.mjs"],
+      "project": ["src/**/*.ts", "test/**/*.ts"],
+      "ignore": ["test/fixture/**"],
+      "ignoreDependencies": ["@vscode/test-electron"]
     }
   }
 }

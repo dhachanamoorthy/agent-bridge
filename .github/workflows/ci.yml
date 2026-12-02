@@ -49,3 +49,21 @@ jobs:
             e2e/playwright-report/
             e2e/test-results/
           retention-days: 7
+  vscode:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: xvfb-run -a pnpm test:vscode
+      - run: pnpm package:vsix
+      - uses: actions/upload-artifact@v4
+        with:
+          name: agent-bridge-vsix
+          path: packages/vscode-extension/agent-bridge.vsix
+          retention-days: 7

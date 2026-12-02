@@ -1,16 +1,156 @@
 {
   "name": "@agent-bridge/vscode-extension",
+  "displayName": "Agent Bridge",
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Thin VS Code host: commands, pairing webview, packaging.",
-  "exports": {
-    ".": "./src/index.ts"
+  "description": "Drive a coding agent in this workspace from your phone, over your own private network.",
+  "license": "MIT",
+  "publisher": "agent-bridge",
+  "engines": {
+    "vscode": "^1.146.0"
+  },
+  "categories": [
+    "AI",
+    "Other"
+  ],
+  "extensionKind": [
+    "workspace"
+  ],
+  "main": "./dist/extension.cjs",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "Agent Bridge refuses to start agents until the workspace is trusted."
+    },
+    "virtualWorkspaces": {
+      "supported": false,
+      "description": "Agents need local files."
+    }
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "agentBridge.start",
+        "title": "Start",
+        "category": "Agent Bridge"
+      },
+      {
+        "command": "agentBridge.stop",
+        "title": "Stop",
+        "category": "Agent Bridge"
+      },
+      {
+        "command": "agentBridge.showPairing",
+        "title": "Pair a Device (Show QR)",
+        "category": "Agent Bridge"
+      },
+      {
+        "command": "agentBridge.revokeAll",
+        "title": "Revoke All Devices",
+        "category": "Agent Bridge"
+      },
+      {
+        "command": "agentBridge.chooseDefaultAgent",
+        "title": "Choose Default Agent",
+        "category": "Agent Bridge"
+      },
+      {
+        "command": "agentBridge.openLogs",
+        "title": "Open Logs",
+        "category": "Agent Bridge"
+      }
+    ],
+    "configuration": {
+      "title": "Agent Bridge",
+      "properties": {
+        "agentBridge.port": {
+          "type": "integer",
+          "default": 7420,
+          "minimum": 0,
+          "maximum": 65535,
+          "markdownDescription": "Server port. Keep it fixed: a phone stays paired only while the address it opened stays the same. `0` picks a free port each start."
+        },
+        "agentBridge.bindAddress": {
+          "type": "string",
+          "default": "auto",
+          "markdownDescription": "Where the server listens. `auto`: the Tailscale address if Tailscale is up, else loopback. `loopback`, `tailscale`, `lan` (plain HTTP on your local network), or an IP address."
+        },
+        "agentBridge.allowAllInterfaces": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "Allow binding a wildcard (`0.0.0.0`) or public address. Anyone who can reach it can try to pair. Off by default."
+        },
+        "agentBridge.hostnames": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "markdownDescription": "Extra host names the server answers to, such as a Tailscale MagicDNS name. Requests for other names are refused."
+        },
+        "agentBridge.pairingUrl": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Base URL the phone opens instead of the bound address, e.g. `https://my-box.tailnet.ts.net` behind `tailscale serve`. Its host name is allowed automatically."
+        },
+        "agentBridge.defaultAgent": {
+          "type": "string",
+          "default": "",
+          "description": "Agent offered first on the phone."
+        },
+        "agentBridge.allowedAgents": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "description": "Agents to enable. Empty enables every bundled agent."
+        },
+        "agentBridge.logLevel": {
+          "type": "string",
+          "enum": [
+            "debug",
+            "info",
+            "warn",
+            "error"
+          ],
+          "default": "info",
+          "description": "Detail written to the Agent Bridge output channel. Secrets are always redacted."
+        },
+        "agentBridge.autoStart": {
+          "type": "boolean",
+          "default": false,
+          "description": "Start the server when a trusted workspace opens, so paired phones can reconnect."
+        }
+      }
+    }
   },
   "scripts": {
-    "typecheck": "tsc -p ."
+    "typecheck": "tsc -p .",
+    "build": "node scripts/build.mjs",
+    "package": "node scripts/package.mjs",
+    "test:vscode": "node scripts/build.mjs --tests && vscode-test"
   },
   "dependencies": {
-    "@agent-bridge/protocol": "workspace:*"
+    "@agent-bridge/adapter-mock": "workspace:*",
+    "@agent-bridge/context": "workspace:*",
+    "@agent-bridge/protocol": "workspace:*",
+    "@agent-bridge/server": "workspace:*",
+    "qrcode": "1.5.4"
+  },
+  "devDependencies": {
+    "@types/mocha": "10.0.10",
+    "@types/qrcode": "1.5.6",
+    "@types/vscode": "1.146.0",
+    "@types/ws": "8.18.2",
+    "@vscode/test-cli": "0.0.15",
+    "@vscode/test-electron": "3.1.0",
+    "@vscode/vsce": "4.1.1",
+    "esbuild": "0.28.2",
+    "ws": "8.23.1"
   }
 }

@@ -6,36 +6,26 @@ Playwright 1.65. Post-0.1: ACP adapter, headless CLI, generated codemap + check,
 
 ## Status
 
-- [x] **Phase 0 — Scaffold + guardrails.** Workspace, biome, depcruise, knip, vitest + coverage, lefthook, CI,
-      AGENTS.md, ADRs 0001–0007.
-- [x] **Phase 1 — Protocol v0** (`PROTOCOL_VERSION` 0.2.0; 4a added `ping`). zod 4 schemas, 9 events, 9 commands,
-      tolerant parsers, adapter interfaces, JSON Schema snapshot. See `packages/protocol/AGENTS.md`.
-- [x] **Phase 2 — Mock adapter + testkit.** `runAdapterContract`, `validateStream`, mock DSL + scenarios
-      (`hello, slow-stream, tool-heavy, permission-storm, hang, error, crash`). See `packages/adapter-testkit/AGENTS.md`.
-- [x] **Phase 3 — Server + context.** `startServer` (bind/Host/Origin rules, pairing, revoke, rate limit, heartbeat),
-      `SessionManager` + `EventLog` (ring + JSONL), `loadChildAdapter`, `createFsContextService`, redacting
-      logger, static PWA + CSP. See the packages' AGENTS.md.
-- [x] **Phase 4a — PWA core.** Transport (backoff, `ping`, `wake()`), pure idempotent reducer, `Client`,
-      renderer registry + fallback, `controlsFor`, pairing. See `packages/pwa/AGENTS.md`.
-- [x] **Phase 4b — PWA UI.** Header (connection + Retry), drawer (history, new chat, rename, remove, theme),
-      model picker (`modelSwitch`), streaming markdown (marked + DOMPurify, copy buttons), tool/permission
-      cards, composer (drafts, chips, Ctrl/⌘+Enter), context picker (`files.search`, recents, `path:a-b`),
-      autoscroll + jump, SR announcer, SW offline shell + manifest + icons, light/dark/system. 73 KB gz;
-      `size` script + CI build/size step.
-- [x] **Phase 5 — E2E.** `e2e/`: Playwright, iPhone/WebKit + Pixel/Chromium vs real server + child mock.
-      Pairing, chat flows, lossless reconnect (wire + DOM), SW offline shell, axe AA light/dark; CI `e2e`
-      job. Fixed light `--ok`/`--warn` contrast. See `e2e/AGENTS.md`.
-- [ ] **Phase 6 — VS Code extension** (Opus): commands, status bar, settings, SecretStorage, trust gate,
-      vscode-backed context, Tailscale/LAN detection, QR webview; esbuild + vsce; `@vscode/test-cli` tests.
+- [x] **Phases 0–3** — scaffold + guardrails (ADRs 0001–0007); protocol v0 (`PROTOCOL_VERSION` 0.2.0);
+      mock adapter + testkit; server + context. See each package's AGENTS.md.
+- [x] **Phase 4 — PWA.** Transport, reducer, `Client`, renderers, drawer, model picker, markdown, cards,
+      composer, context picker, SW offline shell, themes. 73 KB gz (`size` in CI). See `packages/pwa/AGENTS.md`.
+- [x] **Phase 5 — E2E.** Playwright, iPhone/WebKit + Pixel/Chromium vs real server + child mock: pairing,
+      chat, lossless reconnect, offline shell, axe AA. See `e2e/AGENTS.md`.
+- [x] **Phase 6 — VS Code extension.** `Bridge` (start/stop, trust gate, agents, pairing, revoke), settings,
+      SecretStorage devices, Tailscale/LAN bind, QR webview, status bar, log channel, editor-backed search +
+      root `.gitignore`; esbuild → `out/`, vsce `.vsix` (322 KB); `pnpm test:vscode` in real VS Code + CI job.
+      See `packages/vscode-extension/AGENTS.md`.
 - [ ] **Phase 7 — Claude Code adapter + 0.1** (Opus): check current Agent SDK docs first; fixture-based
       testkit run + opt-in live test (`AB_LIVE=1`); changesets, README quickstart, Marketplace pre-release.
 
 ## Next
 
-Phase 6. Session prompt:
+Phase 7. Session prompt:
 
-> Read AGENTS.md and docs/PROGRESS.md. Implement Phase 6 (VS Code extension, see Status; bundle
-> `child/worker` too). Finish when `pnpm check`, `pnpm test:e2e` and the extension tests are green.
+> Read AGENTS.md and docs/PROGRESS.md. Implement Phase 7 (Claude Code adapter + 0.1, see Status): add it to
+> `bundledAgents` + build.mjs, check the CLI is present, decide whether the mock stays enabled by default.
+> Finish when `pnpm check`, `pnpm test:e2e` and `pnpm test:vscode` are green.
 
 ## Known issues / notes
 
@@ -53,8 +43,13 @@ Phase 6. Session prompt:
   no current-editor/selection or AGENTS.md preselect in the picker (needs host API, Phase 6). SW needs a
   secure context: plain-http Tailscale/LAN gets no offline shell (Tailscale Serve https does).
 - happy-dom breaks DOMPurify (NodeIterator); `markdown.test.ts` runs in jsdom (dev dep). Server tests and
-  E2E run the TS worker via `tsx`; Phase 6 must bundle `child/worker` and pass `workerPath`.
-- Pairing: HTTP `POST /api/pair {code, deviceName}` → `{deviceId, token, protocolVersion}`. Context ignores `DEFAULT_IGNORE` + passed patterns only; `.gitignore` is not read (vscode impl in Phase 6).
+  E2E run the TS worker via `tsx`; the extension ships the bundled `worker.mjs`.
+- Pairing: HTTP `POST /api/pair {code, deviceName}` → `{deviceId, token, protocolVersion}`.
+- Phase 6: the server runs in the extension host, not a child process (architecture §9 step 1); agents are
+  still forked per session. Only root `.gitignore`s are read (no nested ones, `!` dropped → over-ignores);
+  `files.exclude` globs with braces filter search but not reads. Not done: active-editor/selection chips
+  (needs a protocol command), max session length, Open VSX, agent presence checks (Phase 7). `publisher`
+  `agent-bridge` is a placeholder; no `repository` until a public remote exists.
 - `minimumReleaseAgeExclude` (pnpm-workspace): prune over time. Placeholder packages keep smoke tests.
 - Deviations from architecture §5–6: adapters emit `AgentEvent`; `respond(requestId, optionId)`;
   `StartOptions` = `{cwd, model?, resumeId?}`; `hello` carries `token`; `response` frame + `ErrorCode`.

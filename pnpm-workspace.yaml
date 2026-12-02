@@ -4,6 +4,7 @@ packages:
 allowBuilds:
   esbuild: true
   lefthook: true
+  "@vscode/vsce-sign": false
 minimumReleaseAgeExclude:
   - globster@1.0.0
   - knip@6.50.0

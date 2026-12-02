@@ -55,6 +55,37 @@ describe('SessionManager', () => {
     expect(agents[0]?.models?.length).toBeGreaterThan(0);
   });
 
+  it('disposes the agent session when its event log cannot be opened', async () => {
+    let disposed = false;
+    const base = createMockAdapter({ timeScale: 0 });
+    const adapter: AgentAdapter = {
+      ...base,
+      async start(opts) {
+        const session = await base.start(opts);
+        return {
+          ...session,
+          events: session.events,
+          send: (p) => session.send(p),
+          dispose: () => {
+            disposed = true;
+            return session.dispose();
+          },
+        };
+      },
+    };
+    const m = new SessionManager({
+      adapters: [adapter],
+      context,
+      cwd: '/work/demo',
+      logDir: '/nonexistent/agent-bridge-logs',
+    });
+    await expect(m.create({ agentId: 'mock' })).rejects.toMatchObject({
+      code: 'internal',
+      message: expect.stringContaining('session log'),
+    });
+    expect(disposed).toBe(true);
+  });
+
   it('runs a turn: records the user prompt, resolves context, stamps seq', async () => {
     const m = manager();
     const id = await m.create({ agentId: 'mock', model: 'mock-fast' });

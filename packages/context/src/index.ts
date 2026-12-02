@@ -1,4 +1,9 @@
-export { createIgnoreMatcher, DEFAULT_IGNORE, type IgnoreMatcher } from './ignore.js';
+export {
+  createIgnoreMatcher,
+  DEFAULT_IGNORE,
+  gitignorePatterns,
+  type IgnoreMatcher,
+} from './ignore.js';
 export {
   ContextError,
   type ContextErrorCode,
@@ -6,5 +11,6 @@ export {
   createFsContextService,
   type FsContextOptions,
   matchTier,
+  rankPaths,
   type WorkspaceRoot,
 } from './service.js';

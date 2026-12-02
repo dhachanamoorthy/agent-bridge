@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createIgnoreMatcher, DEFAULT_IGNORE } from './ignore.js';
+import { createIgnoreMatcher, DEFAULT_IGNORE, gitignorePatterns } from './ignore.js';
 
 describe('createIgnoreMatcher', () => {
   const defaults = createIgnoreMatcher(DEFAULT_IGNORE);
@@ -43,5 +43,19 @@ describe('createIgnoreMatcher', () => {
     expect(m('file1.txt')).toBe(true);
     expect(m('file12.txt')).toBe(false);
     expect(m('./a\\tmp')).toBe(true);
+  });
+});
+
+describe('gitignorePatterns', () => {
+  it('keeps patterns, drops comments, blanks and negations', () => {
+    const text = '# deps\r\nnode_modules/\n\n/dist\n!keep.log\n*.log  \n\\#hash\n\\!bang\n';
+    expect(gitignorePatterns(text)).toEqual(['node_modules/', '/dist', '*.log', '#hash', '!bang']);
+  });
+
+  it('feeds createIgnoreMatcher (negations stay ignored)', () => {
+    const m = createIgnoreMatcher(gitignorePatterns('*.log\n!keep.log\n/out\n'));
+    expect(m('a/keep.log')).toBe(true);
+    expect(m('out/x.js')).toBe(true);
+    expect(m('src/out/x.js')).toBe(false);
   });
 });

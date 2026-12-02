@@ -1,0 +1,5 @@
+{
+  "agentBridge.port": 0,
+  "agentBridge.bindAddress": "loopback",
+  "agentBridge.logLevel": "debug"
+}

@@ -68,3 +68,17 @@ function globToRegExp(glob: string): RegExp {
   }
   return new RegExp(`^${re}$`, 'i');
 }
+
+/**
+ * Patterns from a `.gitignore` file for `createIgnoreMatcher`. Negations (`!x`) are dropped, so a
+ * re-included file stays ignored: the host errs on hiding too much, never too little.
+ */
+export function gitignorePatterns(text: string): string[] {
+  const out: string[] = [];
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.replace(/(?<!\\)\s+$/, '');
+    if (line === '' || line.startsWith('#') || line.startsWith('!')) continue;
+    out.push(line.replace(/^\\([#!])/, '$1'));
+  }
+  return out;
+}

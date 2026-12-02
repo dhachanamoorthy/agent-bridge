@@ -8,12 +8,14 @@ export default defineConfig({
       include: ['packages/*/src/**/*.{ts,tsx}'],
       // worker.ts runs only inside forked agent processes (exercised by child/adapter.integration.test.ts).
       // main.tsx and sw/sw.ts only bind browser/worker globals (covered by Phase 5 E2E).
+      // vscode-extension/src/vscode/ is VS Code glue (covered by `pnpm test:vscode` in a real editor).
       exclude: [
         '**/*.test.{ts,tsx}',
         '**/index.ts',
         'packages/server/src/child/worker.ts',
         'packages/pwa/src/main.tsx',
         'packages/pwa/src/sw/sw.ts',
+        'packages/vscode-extension/src/vscode/**',
       ],
       thresholds: {
         lines: 75,

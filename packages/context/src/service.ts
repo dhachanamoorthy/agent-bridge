@@ -129,7 +129,7 @@ export function createFsContextService(opts: FsContextOptions): ContextService {
     },
 
     async search(query, limit) {
-      const found: { path: string; tier: number }[] = [];
+      const found: string[] = [];
       let budget = maxEntries;
       for (const root of roots) {
         const queue: string[] = [''];
@@ -146,18 +146,13 @@ export function createFsContextService(opts: FsContextOptions): ContextService {
             if (ignored(rel)) continue;
             if (entry.isDirectory()) queue.push(rel);
             else if (entry.isFile()) {
-              const path = multi ? `${root.name}/${rel}` : rel;
-              const tier = matchTier(path, query);
-              if (tier !== undefined) found.push({ path, tier });
+              found.push(multi ? `${root.name}/${rel}` : rel);
             }
             // Symlinks are skipped: they may point outside the workspace.
           }
         }
       }
-      found.sort(
-        (a, b) => b.tier - a.tier || a.path.length - b.path.length || (a.path < b.path ? -1 : 1),
-      );
-      return found.slice(0, limit).map((f) => f.path);
+      return rankPaths(found, query, limit);
     },
   };
 }
@@ -173,6 +168,19 @@ function isInside(parent: string, child: string): boolean {
 
 function toPosix(path: string): string {
   return path.split(sep).join('/');
+}
+
+/** Paths matching `query`, best tier first, then shorter, then alphabetical; at most `limit`. */
+export function rankPaths(paths: Iterable<string>, query: string, limit: number): string[] {
+  const found: { path: string; tier: number }[] = [];
+  for (const path of paths) {
+    const tier = matchTier(path, query);
+    if (tier !== undefined) found.push({ path, tier });
+  }
+  found.sort(
+    (a, b) => b.tier - a.tier || a.path.length - b.path.length || (a.path < b.path ? -1 : 1),
+  );
+  return found.slice(0, limit).map((f) => f.path);
 }
 
 /** Ranking tier for a path, or undefined when it does not match. Case-insensitive. */
