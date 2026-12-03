@@ -1,10 +1,12 @@
-import { networkInterfaces } from 'node:os';
+import { accessSync, constants, statSync } from 'node:fs';
+import { homedir, networkInterfaces } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createLogger, type LogLevel, loadChildAdapter } from '@agent-bridge/server';
 import * as vscode from 'vscode';
 import { type AgentEntry, bundledAgents, selectAgents } from '../agents.js';
 import { Bridge, BridgeError, type Pairing } from '../bridge.js';
+import { findClaudeExecutable } from '../claude-cli.js';
 import { readSettings } from '../settings.js';
 import { statusModel } from '../status.js';
 import { PairingPanel } from './pairing-panel.js';
@@ -21,6 +23,25 @@ const LEVELS: Record<LogLevel, number> = { debug: 10, info: 20, warn: 30, error:
 
 function settings() {
   return readSettings((key) => vscode.workspace.getConfiguration('agentBridge').get(key));
+}
+
+function isExecutable(file: string): boolean {
+  try {
+    accessSync(file, constants.X_OK);
+    return statSync(file).isFile();
+  } catch {
+    return false;
+  }
+}
+
+function findClaude(configured: string | undefined) {
+  return findClaudeExecutable({
+    ...(configured !== undefined ? { configured } : {}),
+    path: process.env.PATH,
+    platform: process.platform,
+    home: homedir(),
+    isExecutable,
+  });
 }
 
 function errorText(e: unknown): string {
@@ -47,7 +68,16 @@ export function activate(context: vscode.ExtensionContext): AgentBridgeTestApi {
     secrets: context.secrets,
     agents: () => {
       const s = settings();
-      return selectAgents(bundledAgents(dist), s.allowedAgents, s.defaultAgent);
+      const claude = findClaude(s.claudeCodePath);
+      if (claude.ok) log.info('claude code cli found', { path: claude.path });
+      else log.warn('claude code cli not found', { searched: claude.searched });
+      const all = bundledAgents(dist, {
+        ...(claude.ok ? { claudeExecutable: claude.path } : {}),
+        mock: s.enableMockAgent,
+      });
+      const picked = selectAgents(all, s.allowedAgents, s.defaultAgent);
+      if (picked.length === 0 && !claude.ok) throw new BridgeError(claude.message);
+      return picked;
     },
     loadAgent: (entry: AgentEntry) =>
       loadChildAdapter({
@@ -122,8 +152,10 @@ export function activate(context: vscode.ExtensionContext): AgentBridgeTestApi {
     }),
     command('agentBridge.chooseDefaultAgent', async () => {
       const current = settings().defaultAgent;
+      // Every agent this build ships, whether or not its CLI is installed yet.
+      const all = bundledAgents(dist, { claudeExecutable: 'claude', mock: true });
       const pick = await vscode.window.showQuickPick(
-        bundledAgents(dist).map((a) => ({
+        all.map((a) => ({
           label: a.label,
           description: a.id === current ? 'current default' : a.id,
           id: a.id,

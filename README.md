@@ -1,9 +1,23 @@
 # Agent Bridge
 
 Drive coding agents from your phone while they run on your own machine inside VS Code — no relay, no
-vendor login, any agent via adapters. **Status: pre-alpha, under construction** (see `docs/PROGRESS.md`).
+vendor login, any agent via adapters. **Status: 0.1 pre-release** (see `docs/PROGRESS.md`).
+
+## Quickstart
+
+1. Install [Claude Code](https://code.claude.com/docs) and sign in once in a terminal (`claude`).
+2. Install the extension (`pnpm package:vsix`, then **Extensions: Install from VSIX…** with
+   `packages/vscode-extension/agent-bridge.vsix`).
+3. Open a trusted folder, run **Agent Bridge: Start**, and scan the QR code with your phone. For your
+   phone to reach the machine, use Tailscale (recommended) — see the extension README.
+4. Chat. Every tool Claude Code wants to use without a matching allow rule in your Claude Code settings
+   asks on the phone first; shell commands are never auto-approved by Agent Bridge.
+
+No Claude Code yet? Set `agentBridge.enableMockAgent` to try the phone UI with a scripted agent.
+
+## Develop
 
 - Design: `docs/architecture.md` · Rules for contributors and agents: `AGENTS.md`
-- Develop: `pnpm install && pnpm check`
+- `pnpm install && pnpm check` · releases: `pnpm changeset` (see `.changeset/README.md`)
 
 License: MIT

@@ -19,6 +19,10 @@ export interface Settings {
   logLevel: LogLevel;
   /** Start the server when VS Code opens a trusted workspace. */
   autoStart: boolean;
+  /** Explicit `claude` executable; empty = search PATH and install locations. */
+  claudeCodePath?: string;
+  /** Offer the scripted mock agent (demos, tests). */
+  enableMockAgent: boolean;
 }
 
 export const DEFAULT_PORT = 7420;
@@ -65,10 +69,13 @@ export function readSettings(get: SettingGetter): Settings {
     allowedAgents: strings(get('allowedAgents')),
     logLevel: LOG_LEVELS.includes(level as LogLevel) ? (level as LogLevel) : 'info',
     autoStart: get('autoStart') === true,
+    enableMockAgent: get('enableMockAgent') === true,
   };
   const pairingUrl = normalizeBaseUrl(text(get('pairingUrl')));
   if (pairingUrl) settings.pairingUrl = pairingUrl;
   const defaultAgent = text(get('defaultAgent'));
   if (defaultAgent) settings.defaultAgent = defaultAgent;
+  const claudeCodePath = text(get('claudeCodePath'));
+  if (claudeCodePath) settings.claudeCodePath = claudeCodePath;
   return settings;
 }

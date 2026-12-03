@@ -7,19 +7,34 @@ export interface AgentEntry extends AdapterModuleSpec {
   label: string;
 }
 
-/**
- * Adapters bundled in `dist/adapters/` (see scripts/build.mjs). The Claude Code adapter joins in
- * Phase 7; until then the mock agent lets a phone be paired and tried end to end.
- */
-export function bundledAgents(distDir: string): AgentEntry[] {
-  return [
-    {
+export interface BundledAgentsOptions {
+  /** Path of the `claude` CLI; without it Claude Code is not offered. */
+  claudeExecutable?: string;
+  /** Offer the scripted mock agent (`agentBridge.enableMockAgent`). */
+  mock: boolean;
+}
+
+/** Adapters bundled in `dist/adapters/` (see scripts/build.mjs) that can run on this machine. */
+export function bundledAgents(distDir: string, opts: BundledAgentsOptions): AgentEntry[] {
+  const entries: AgentEntry[] = [];
+  if (opts.claudeExecutable) {
+    entries.push({
+      id: 'claude-code',
+      label: 'Claude Code',
+      module: `${distDir}/adapters/claude-code.mjs`,
+      exportName: 'createClaudeCodeAdapter',
+      options: { executable: opts.claudeExecutable },
+    });
+  }
+  if (opts.mock) {
+    entries.push({
       id: 'mock',
       label: 'Mock agent (scripted demo)',
       module: `${distDir}/adapters/mock.mjs`,
       exportName: 'createMockAdapter',
-    },
-  ];
+    });
+  }
+  return entries;
 }
 
 /** Apply `allowedAgents` (empty = all) and put `defaultAgent` first. */

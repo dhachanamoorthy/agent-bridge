@@ -140,10 +140,8 @@ describe('Agent Bridge extension', () => {
     const c = await connect(serverUrl());
     result(await hello(c, token));
     const { agents } = result<{ agents: { id: string }[] }>(await c.call('agents.list'));
-    assert.deepEqual(
-      agents.map((a) => a.id),
-      ['mock'],
-    );
+    // The fixture enables the mock; Claude Code is listed too where its CLI is installed.
+    assert.ok(agents.some((a) => a.id === 'mock'));
     const { sessionId } = result<{ sessionId: string }>(
       await c.call('session.create', { agentId: 'mock' }),
     );

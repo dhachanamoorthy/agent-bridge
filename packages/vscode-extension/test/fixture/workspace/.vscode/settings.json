@@ -1,5 +1,6 @@
 {
   "agentBridge.port": 0,
   "agentBridge.bindAddress": "loopback",
-  "agentBridge.logLevel": "debug"
+  "agentBridge.logLevel": "debug",
+  "agentBridge.enableMockAgent": true
 }

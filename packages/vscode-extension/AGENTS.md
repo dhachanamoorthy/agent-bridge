@@ -11,6 +11,7 @@ suite, excluded from coverage).
 | `src/network.ts`              | Tailscale/LAN detection, `chooseBind`, `phoneBaseUrl`, `pairingLink` (`#pair=`)    |
 | `src/device-store.ts`         | Device records (token hashes) ⇄ SecretStorage, ordered writes                      |
 | `src/agents.ts`               | Bundled adapter specs (`dist/adapters/*.mjs`), `allowedAgents`/`defaultAgent`      |
+| `src/claude-cli.ts`           | `findClaudeExecutable`: setting, then PATH, then install locations (ADR 0008)      |
 | `src/context.ts`              | `createWorkspaceContextService`: editor file list for search, fs service for reads |
 | `src/status.ts`               | Status bar model per state                                                         |
 | `src/pairing-view.ts`         | Webview HTML (nonce CSP, escaped) + `parseWebviewMessage`                          |
@@ -22,15 +23,19 @@ suite, excluded from coverage).
 
 - `pnpm --filter @agent-bridge/vscode-extension build` (PWA built first) → `out/`: generated manifest
   (name `agent-bridge`), `dist/extension.cjs` (vscode external), `dist/worker.mjs` (server's child
-  worker), `dist/adapters/mock.mjs`, `dist/pwa/`. Everything is bundled; the .vsix has no node_modules.
+  worker), `dist/adapters/{claude-code,mock}.mjs`, `dist/pwa/`. Everything is bundled; the .vsix has
+  no node_modules.
 - `pnpm test:vscode` (root) runs `test/*.test.ts` (mocha, bdd) inside a downloaded VS Code against `out/`
   with `test/fixture/workspace` (port 0, loopback). Linux CI uses `xvfb-run`. `.vscode-test/` is the cache.
-- `pnpm package:vsix` (root) → `packages/vscode-extension/agent-bridge.vsix`.
+- `pnpm package:vsix` (root) → `packages/vscode-extension/agent-bridge.vsix`; add `-- --pre-release`
+  for the Marketplace pre-release channel (versions 0.1.x come from `pnpm changeset version`).
 
 ## Rules
 
 - The server runs **in the extension host**; each agent session is a forked `worker.mjs` (hard rule 9).
   Inside VS Code the fork sets `ELECTRON_RUN_AS_NODE=1`, or Electron would start an editor.
+- Claude Code is offered only when its CLI is found (the SDK's own binary is not bundled); the mock only
+  with `agentBridge.enableMockAgent` (the test fixture turns it on). No agent ⇒ Start shows why.
 - Agents never start in an untrusted workspace (`Bridge.start` refuses; manifest declares limited support).
 - Port is fixed by default (7420): the PWA's token is stored per origin, so a new port means re-pairing.
 - `auto` binds Tailscale if present, else loopback — never plain LAN without an explicit `lan`.

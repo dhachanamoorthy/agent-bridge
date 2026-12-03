@@ -13,6 +13,7 @@ describe('readSettings', () => {
       allowedAgents: [],
       logLevel: 'info',
       autoStart: false,
+      enableMockAgent: false,
     });
   });
 
@@ -28,6 +29,8 @@ describe('readSettings', () => {
         allowedAgents: ['mock'],
         logLevel: 'debug',
         autoStart: true,
+        claudeCodePath: ' /opt/claude ',
+        enableMockAgent: true,
       }),
     ).toEqual({
       port: 0,
@@ -39,6 +42,8 @@ describe('readSettings', () => {
       allowedAgents: ['mock'],
       logLevel: 'debug',
       autoStart: true,
+      claudeCodePath: '/opt/claude',
+      enableMockAgent: true,
     });
   });
 

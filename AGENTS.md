@@ -23,7 +23,9 @@ login. Full design: `docs/architecture.md` (read only when a fact below is missi
 | Integration tests    | `pnpm test:integration` (`*.integration.test.ts`: real sockets/processes)    |
 | E2E (Playwright)     | `pnpm test:e2e` (builds the PWA; see `e2e/AGENTS.md`)                        |
 | Extension (VS Code)  | `pnpm test:vscode` (real VS Code; see `packages/vscode-extension/AGENTS.md`) |
+| Claude Code live     | `AB_LIVE=1 pnpm vitest run --project @agent-bridge/adapter-claude-code live` |
 | Package .vsix        | `pnpm package:vsix`                                                          |
+| Release notes        | `pnpm changeset` (add) · `pnpm changeset version` (bump + CHANGELOG)         |
 | Auto-fix lint/format | `pnpm format`                                                                |
 | Boundaries only      | `pnpm deps`                                                                  |
 

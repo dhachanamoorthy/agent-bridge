@@ -16,16 +16,16 @@ Playwright 1.65. Post-0.1: ACP adapter, headless CLI, generated codemap + check,
       SecretStorage devices, Tailscale/LAN bind, QR webview, status bar, log channel, editor-backed search +
       root `.gitignore`; esbuild → `out/`, vsce `.vsix` (322 KB); `pnpm test:vscode` in real VS Code + CI job.
       See `packages/vscode-extension/AGENTS.md`.
-- [ ] **Phase 7 — Claude Code adapter + 0.1** (Opus): check current Agent SDK docs first; fixture-based
-      testkit run + opt-in live test (`AB_LIVE=1`); changesets, README quickstart, Marketplace pre-release.
+- [x] **Phase 7 — Claude Code adapter + 0.1 prep.** Agent SDK 0.3.332 (pinned), streaming input, partial
+      messages, `canUseTool` → phone, manual permission mode; testkit on a fixture `query()` + opt-in live
+      test; extension finds the user's `claude` (ADR 0008), mock opt-in; changesets; quickstart; .vsix
+      748 KB with `--pre-release`. See `packages/adapter-claude-code/AGENTS.md`.
+- [ ] **0.1 release** — needs the owner: run the live test once, real publisher id + public repo, then
+      `pnpm changeset version` and publish the pre-release.
 
 ## Next
 
-Phase 7. Session prompt:
-
-> Read AGENTS.md and docs/PROGRESS.md. Implement Phase 7 (Claude Code adapter + 0.1, see Status): add it to
-> `bundledAgents` + build.mjs, check the CLI is present, decide whether the mock stays enabled by default.
-> Finish when `pnpm check`, `pnpm test:e2e` and `pnpm test:vscode` are green.
+Release 0.1 pre-release (owner decisions above), then post-0.1 (ACP adapter first).
 
 ## Known issues / notes
 
@@ -48,8 +48,12 @@ Phase 7. Session prompt:
 - Phase 6: the server runs in the extension host, not a child process (architecture §9 step 1); agents are
   still forked per session. Only root `.gitignore`s are read (no nested ones, `!` dropped → over-ignores);
   `files.exclude` globs with braces filter search but not reads. Not done: active-editor/selection chips
-  (needs a protocol command), max session length, Open VSX, agent presence checks (Phase 7). `publisher`
-  `agent-bridge` is a placeholder; no `repository` until a public remote exists.
+  (needs a protocol command), max session length, Open VSX. `publisher` `agent-bridge` is a placeholder;
+  no `repository` until a public remote exists.
+- Phase 7: live test not yet run (spends tokens; no `claude` on the dev machine). Subagent output and
+  thinking are not shown; model list is CLI aliases (no `supportedModels()` without a running CLI);
+  Windows accepts only `claude.exe` (npm's `.cmd` shim needs a shell). CI installs the SDK's ~175 MB
+  linux binary as an optional dep (unused by tests).
 - `minimumReleaseAgeExclude` (pnpm-workspace): prune over time. Placeholder packages keep smoke tests.
 - Deviations from architecture §5–6: adapters emit `AgentEvent`; `respond(requestId, optionId)`;
   `StartOptions` = `{cwd, model?, resumeId?}`; `hello` carries `token`; `response` frame + `ErrorCode`.

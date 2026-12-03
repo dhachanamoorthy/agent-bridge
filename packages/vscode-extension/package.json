@@ -108,7 +108,18 @@
             "type": "string"
           },
           "default": [],
-          "description": "Agents to enable. Empty enables every bundled agent."
+          "description": "Agents to enable (`claude-code`, `mock`). Empty enables every available agent."
+        },
+        "agentBridge.claudeCodePath": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "markdownDescription": "Path of the Claude Code CLI (`claude`). Empty: search `PATH`, then the usual install locations. Claude Code runs with your own login and settings."
+        },
+        "agentBridge.enableMockAgent": {
+          "type": "boolean",
+          "default": false,
+          "description": "Offer the scripted mock agent, for trying the phone UI without Claude Code."
         },
         "agentBridge.logLevel": {
           "type": "string",
@@ -136,6 +147,7 @@
     "test:vscode": "node scripts/build.mjs --tests && vscode-test"
   },
   "dependencies": {
+    "@agent-bridge/adapter-claude-code": "workspace:*",
     "@agent-bridge/adapter-mock": "workspace:*",
     "@agent-bridge/context": "workspace:*",
     "@agent-bridge/protocol": "workspace:*",

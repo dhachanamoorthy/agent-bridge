@@ -1,13 +1,28 @@
+import { CLAUDE_CODE_ID, createClaudeCodeAdapter } from '@agent-bridge/adapter-claude-code';
+import { createMockAdapter } from '@agent-bridge/adapter-mock';
 import { describe, expect, it } from 'vitest';
 import { type AgentEntry, bundledAgents, selectAgents } from './agents.js';
 
 const entry = (id: string): AgentEntry => ({ id, label: id, module: `/x/${id}.mjs` });
 
 describe('bundledAgents', () => {
-  it('points at modules inside the dist directory', () => {
-    expect(bundledAgents('/ext/dist')).toEqual([
+  it('offers Claude Code with the CLI path, and the mock only when enabled', () => {
+    expect(bundledAgents('/ext/dist', { claudeExecutable: '/bin/claude', mock: true })).toEqual([
+      expect.objectContaining({
+        id: 'claude-code',
+        module: '/ext/dist/adapters/claude-code.mjs',
+        exportName: 'createClaudeCodeAdapter',
+        options: { executable: '/bin/claude' },
+      }),
       expect.objectContaining({ id: 'mock', module: '/ext/dist/adapters/mock.mjs' }),
     ]);
+    expect(bundledAgents('/ext/dist', { mock: false })).toEqual([]);
+  });
+
+  it("uses each adapter's own id", () => {
+    const ids = bundledAgents('/d', { claudeExecutable: 'claude', mock: true }).map((e) => e.id);
+    expect(ids).toEqual([CLAUDE_CODE_ID, createMockAdapter().id]);
+    expect(createClaudeCodeAdapter().id).toBe(CLAUDE_CODE_ID);
   });
 });
 

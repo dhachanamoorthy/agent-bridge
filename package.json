@@ -19,10 +19,12 @@
     "test:vscode": "pnpm --filter @agent-bridge/pwa build && pnpm --filter @agent-bridge/vscode-extension test:vscode",
     "package:vsix": "pnpm --filter @agent-bridge/pwa build && pnpm --filter @agent-bridge/vscode-extension build && pnpm --filter @agent-bridge/vscode-extension package",
     "check:fast": "pnpm lint && pnpm typecheck && pnpm deps && pnpm knip && pnpm test",
-    "check": "pnpm lint && pnpm typecheck && pnpm deps && pnpm knip && pnpm test:cov"
+    "check": "pnpm lint && pnpm typecheck && pnpm deps && pnpm knip && pnpm test:cov",
+    "changeset": "changeset"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.9",
+    "@changesets/cli": "3.0.3",
     "@types/node": "26.6.11",
     "@vitest/coverage-v8": "5.1.2",
     "dependency-cruiser": "18.9.0",
