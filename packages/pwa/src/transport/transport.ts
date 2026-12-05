@@ -70,6 +70,11 @@ export interface TransportOptions {
   heartbeatMs?: number;
   /** A probe unanswered for this long drops the socket. Default 10 s. */
   pingTimeoutMs?: number;
+  /**
+   * An attempt that has not completed `hello` within this long is abandoned and retried (a socket to an
+   * unreachable host can sit in CONNECTING until the OS gives up, minutes on mobile). Default 10 s.
+   */
+  connectTimeoutMs?: number;
   requestTimeoutMs?: number;
   random?: () => number;
 }
@@ -86,6 +91,9 @@ interface Pending {
  * app-level heartbeat (browsers cannot see ws ping frames) and an explicit `wake()` for when the tab
  * returns to the foreground or the network comes back.
  */
+/** `wake` leaves an attempt younger than this alone; older ones are restarted. */
+const WAKE_RESTART_MS = 2000;
+
 export class Transport {
   readonly #opts: TransportOptions;
   readonly #pending = new Map<string, Pending>();
@@ -98,6 +106,9 @@ export class Transport {
   #lastRx = 0;
   #probing = false;
   #retryTimer: ReturnType<typeof setTimeout> | undefined;
+  #connectTimer: ReturnType<typeof setTimeout> | undefined;
+  /** When the current attempt started (`wake` restarts one that is not brand new). */
+  #connectStartedAt = 0;
   #heartbeat: ReturnType<typeof setInterval> | undefined;
 
   constructor(opts: TransportOptions) {
@@ -123,6 +134,12 @@ export class Transport {
   wake(): void {
     if (this.#state.phase === 'waiting') {
       clearTimeout(this.#retryTimer);
+      this.#connect();
+    } else if (
+      this.#state.phase === 'connecting' &&
+      Date.now() - this.#connectStartedAt >= WAKE_RESTART_MS
+    ) {
+      // A stalled attempt (e.g. started while the VPN was off) is replaced rather than waited out.
       this.#connect();
     } else if (this.#state.phase === 'open') {
       this.#probe();
@@ -165,6 +182,10 @@ export class Transport {
     const generation = ++this.#generation;
     const live = (): boolean => generation === this.#generation;
     this.#setState({ phase: 'connecting', attempt: this.#attempt });
+    this.#connectStartedAt = Date.now();
+    this.#connectTimer = setTimeout(() => {
+      if (live()) this.#drop('connect timeout');
+    }, this.#opts.connectTimeoutMs ?? 10_000);
     this.#socket = this.#opts.connect(this.#opts.url, {
       open: () => {
         if (live()) this.#hello();
@@ -186,6 +207,7 @@ export class Transport {
       token: this.#opts.token,
     }).then(
       () => {
+        clearTimeout(this.#connectTimer);
         this.#attempt = 0;
         this.#setState({ phase: 'open' });
         this.#startHeartbeat();
@@ -302,6 +324,7 @@ export class Transport {
   /** Close the current socket (if any) and fail everything waiting on it. */
   #teardown(code: 'disconnected' | 'stopped'): void {
     clearTimeout(this.#retryTimer);
+    clearTimeout(this.#connectTimer);
     clearInterval(this.#heartbeat);
     this.#heartbeat = undefined;
     this.#probing = false;

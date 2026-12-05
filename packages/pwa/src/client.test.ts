@@ -89,6 +89,35 @@ describe('Client', () => {
     });
   });
 
+  it('a removed session stays removed when its events keep arriving', async () => {
+    const storage = memoryStorage();
+    const { host, store, client } = setup(storage);
+    client.start();
+    await tick();
+    await client.createSession('mock');
+    await tick();
+    client.forget('s1');
+    // Still subscribed on the server: a live event and an unknown one arrive after the removal.
+    host.emit('s1', {
+      type: 'message.delta',
+      data: { messageId: 'a', role: 'assistant', text: 'x' },
+    });
+    host.last.push({
+      v: 1,
+      seq: 99,
+      sessionId: 's1',
+      agentId: 'mock',
+      ts: 1,
+      type: 'future.thing',
+      data: {},
+    });
+    await tick();
+    expect(store.getState().sessions.s1).toBeUndefined();
+    expect(store.getState().order).toEqual([]);
+    expect(loadSessions(storage).sessions).toEqual([]);
+    expect(host.last.commands('sync')).toHaveLength(0);
+  });
+
   it('reconnects and syncs with zero lost or duplicated events', async () => {
     const { host, client, session } = setup();
     client.start();

@@ -275,6 +275,52 @@ describe('Transport', () => {
     expect(t.state.phase).toBe('open');
   });
 
+  it('abandons an attempt that never opens and retries with backoff', async () => {
+    const { host, t, states } = setup({
+      connectTimeoutMs: 5000,
+      backoff: { baseMs: 100, maxMs: 100 },
+    });
+    host.autoOpen = false;
+    t.start();
+    await vi.advanceTimersByTimeAsync(4999);
+    expect(t.state.phase).toBe('connecting');
+    await vi.advanceTimersByTimeAsync(1);
+    expect(t.state).toMatchObject({ phase: 'waiting', attempt: 1 });
+    expect(host.sockets[0]?.closedWith).toEqual({ code: 1000, reason: 'disconnected' });
+    host.autoOpen = true;
+    await vi.advanceTimersByTimeAsync(100);
+    expect(host.sockets).toHaveLength(2);
+    expect(t.state.phase).toBe('open');
+    // The timer is cleared once open: nothing drops a healthy connection later.
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(t.state.phase).toBe('open');
+    expect(states.filter((s) => s.phase === 'open')).toHaveLength(1);
+  });
+
+  it('times out a socket that opens but never answers hello', async () => {
+    const { host, t } = setup({ connectTimeoutMs: 3000 });
+    host.override('hello', () => {});
+    t.start();
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(t.state.phase).toBe('waiting');
+  });
+
+  it('wake() replaces a stalled attempt but leaves a fresh one alone', async () => {
+    const { host, t } = setup({ connectTimeoutMs: 60_000 });
+    host.autoOpen = false;
+    t.start();
+    await vi.advanceTimersByTimeAsync(500);
+    t.wake();
+    expect(host.sockets).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(2000);
+    host.autoOpen = true;
+    t.wake();
+    expect(host.sockets).toHaveLength(2);
+    expect(host.sockets[0]?.closedWith).toBeDefined();
+    await tick();
+    expect(t.state.phase).toBe('open');
+  });
+
   it('stop() closes the socket, rejects pending and stays stopped', async () => {
     const { host, t } = setup();
     t.start();

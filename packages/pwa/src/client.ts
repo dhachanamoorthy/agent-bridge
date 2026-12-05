@@ -34,6 +34,12 @@ export class Client {
   readonly #storage: KeyValueStore | undefined;
   /** Optimistic prompts this page sent, for retry: localId -> what was sent. */
   readonly #prompts = new Map<string, { text: string; context: ContextRef[] }>();
+  /**
+   * Sessions removed on this page. The server keeps this connection subscribed (there is no
+   * unsubscribe), so their later events are dropped here instead of re-creating them. After a
+   * reconnect they are not synced again, since only remembered sessions are.
+   */
+  readonly #forgotten = new Set<string>();
   #nextLocal = 0;
 
   constructor({ store, storage, ...transport }: ClientOptions) {
@@ -91,6 +97,7 @@ export class Client {
 
   /** Forget a session on this device (the host keeps it until it ends). Drops its draft too. */
   forget(sessionId: string): void {
+    this.#forgotten.add(sessionId);
     this.#store.dispatch({ type: 'session.remove', sessionId });
     if (this.#storage) saveDraft(this.#storage, sessionId, { text: '', context: [] });
   }
@@ -210,6 +217,8 @@ export class Client {
   }
 
   #inbound(m: Inbound): void {
+    const sessionId = m.kind === 'event' ? m.event.sessionId : m.envelope.sessionId;
+    if (this.#forgotten.has(sessionId)) return;
     if (m.kind === 'event') {
       this.#store.dispatch({ type: 'event', event: m.event });
       this.#resyncIfGap(m.event.sessionId);
