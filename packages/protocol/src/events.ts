@@ -83,7 +83,7 @@ const DiffHunk = z.object({
   lines: z.array(z.string()),
 });
 
-/** Reserved: not rendered in v1. */
+/** A file change (proposed or applied) as unified-diff hunks; the PWA renders it as a diff card. */
 const Diff = z.object({
   path: RelativePath,
   hunks: z.array(DiffHunk),

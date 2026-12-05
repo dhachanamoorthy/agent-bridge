@@ -9,6 +9,7 @@ fields). One agent process per session; a turn is one `session/prompt` until its
 | ---------------------------- | ------------------------------------------------------------------------ |
 | `src/adapter.ts`             | Options, capabilities, `start` → `AcpSession.open`                       |
 | `src/session.ts`             | Handshake, turn lifecycle, permissions ⇄ `respond`, cancel, stop reasons |
+| `src/line-diff.ts`           | Old/new text → unified-diff hunks (pure, no dependency)                  |
 | `src/translate.ts`           | `Translator`: `session/update` → protocol events (pure, stateful)        |
 | `src/transport.ts`           | `spawnConnector`: child process + `ndJsonStream`, stderr tail on exit    |
 | `src/fake-agent.test-helper` | Scripted ACP agent (the SDK's `agent()` app), connected in-process       |
@@ -23,6 +24,10 @@ fields). One agent process per session; a turn is one `session/prompt` until its
 - `tool_call` → `status: running` + `tool.call` (summary = title, workspace paths made relative);
   `tool_call_update` completed/failed → `tool.result` (text content, "Edited/Created <path>" for diffs,
   string `rawOutput`; clipped to 8000 chars).
+- `diff` content (old/new text) → a `diff` event with unified hunks (`line-diff.ts`: LCS, 3 lines of
+  context, one replace block past 2M cells, skipped past 3000 lines), each distinct edit once. A diff in
+  a permission request's tool call is emitted just before `permission.request` (proposal first).
+  Files outside the workspace get no diff (path must pass `RelativePath`), only the text summary.
 - `session/request_permission` → `permission.request`; options keep the agent's labels and order, ids
   become `o1…`, `allow_*` → allow, `reject_*` → deny. It waits for `respond` (hard rule 7).
 - Interrupt: answer pending asks `cancelled`, notify `session/cancel`, wait ≤10 s for the response.
@@ -33,7 +38,7 @@ fields). One agent process per session; a turn is one `session/prompt` until its
 ## Rules
 
 - Never select an `allow_*` option without the phone. Never offer fs/terminal without a new ADR.
-- No shell: `command` + `args` are spawned as given. `resume: false`, `diffs: false`, `modelSwitch: false`.
+- No shell: `command` + `args` are spawned as given. `resume: false`, `diffs: true`, `modelSwitch: false`.
 
 ## Tests
 

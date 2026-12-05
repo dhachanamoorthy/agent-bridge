@@ -5,6 +5,7 @@ import {
   RequestError,
   type SessionUpdate,
   type StopReason,
+  type ToolCallContent,
 } from '@agentclientprotocol/sdk';
 import type { Connector } from './transport.js';
 
@@ -31,7 +32,7 @@ const tick = (ms = 5): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
 /**
  * A scripted in-process ACP agent (the SDK's own `agent()` app), connected without a process.
- * The prompt text picks the script: `permission`, `withdraw`, `long`, `tool`, `refuse`, `fail`, `crash`,
+ * The prompt text picks the script: `permission`, `propose`, `withdraw`, `long`, `tool`, `refuse`, `fail`, `crash`,
  * `chunks` (two agent messages); anything else answers "Hello world".
  */
 export function fakeAgent(opts: FakeAgentOptions = {}): { connect: Connector; log: FakeAgentLog } {
@@ -87,6 +88,37 @@ export function fakeAgent(opts: FakeAgentOptions = {}): { connect: Connector; lo
             ],
           });
           await say(client, allowed ? 'Listed.' : 'Okay, skipped.');
+          return 'end_turn';
+        }
+        case 'propose': {
+          const edit: ToolCallContent = {
+            type: 'diff',
+            path: `${cwd}/src/app.ts`,
+            oldText: 'a\n',
+            newText: 'b\n',
+          };
+          await update(client, {
+            sessionUpdate: 'tool_call',
+            toolCallId: 'edit-p',
+            title: `Edit ${cwd}/src/app.ts`,
+            kind: 'edit',
+            status: 'pending',
+          });
+          const res = await client.request('session/request_permission', {
+            sessionId: SESSION,
+            toolCall: { toolCallId: 'edit-p', content: [edit] },
+            options: [
+              { optionId: 'yes', name: 'Apply', kind: 'allow_once' },
+              { optionId: 'no', name: 'Skip', kind: 'reject_once' },
+            ],
+          });
+          const applied = res.outcome.outcome === 'selected' && res.outcome.optionId === 'yes';
+          await update(client, {
+            sessionUpdate: 'tool_call_update',
+            toolCallId: 'edit-p',
+            status: applied ? 'completed' : 'failed',
+            content: [edit],
+          });
           return 'end_turn';
         }
         case 'withdraw': {

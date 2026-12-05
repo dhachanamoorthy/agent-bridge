@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clip, contentText, relativize, Translator } from './translate.js';
+import { clip, contentText, relativize, Translator, workspacePath } from './translate.js';
 
 const CWD = '/work/demo';
 
@@ -213,5 +213,77 @@ describe('Translator', () => {
       { type: 'tool.result', data: { callId: 'b', status: 'cancelled' } },
     ]);
     expect(t.describe('b')).toBeUndefined();
+  });
+});
+
+describe('workspacePath', () => {
+  it('keeps workspace files and drops anything outside', () => {
+    expect(workspacePath(`${CWD}/src/a.ts`, CWD)).toBe('src/a.ts');
+    expect(workspacePath('src/a.ts', CWD)).toBe('src/a.ts');
+    expect(workspacePath('/etc/hosts', CWD)).toBeUndefined();
+    expect(workspacePath(`${CWD}/../secret`, CWD)).toBeUndefined();
+    expect(workspacePath('C:\\work\\proj\\a.ts', 'C:\\work\\proj')).toBe('a.ts');
+    expect(workspacePath('D:\\other\\a.ts', 'C:\\work\\proj')).toBeUndefined();
+  });
+});
+
+describe('Translator diffs', () => {
+  const edit = (oldText: string | null, newText: string, path = `${CWD}/src/a.ts`) =>
+    ({ type: 'diff', path, oldText, newText }) as const;
+
+  it('emits a diff card for an edit once, before the result', () => {
+    const t = new Translator(CWD);
+    const announced = t.translate({
+      sessionUpdate: 'tool_call',
+      toolCallId: 'e1',
+      title: 'Edit',
+      kind: 'edit',
+      status: 'pending',
+      content: [edit('a\nb\n', 'a\nB\n')],
+    });
+    expect(announced.map((e) => e.type)).toEqual(['status', 'tool.call', 'diff']);
+    expect(announced[2]).toEqual({
+      type: 'diff',
+      data: {
+        path: 'src/a.ts',
+        hunks: [{ oldStart: 1, oldLines: 2, newStart: 1, newLines: 2, lines: [' a', '-b', '+B'] }],
+      },
+    });
+    // The same proposal repeated on completion is not shown twice.
+    const done = t.translate({
+      sessionUpdate: 'tool_call_update',
+      toolCallId: 'e1',
+      status: 'completed',
+      content: [edit('a\nb\n', 'a\nB\n')],
+    });
+    expect(done.map((e) => e.type)).toEqual(['tool.result', 'status']);
+  });
+
+  it('shows a changed proposal again, and skips no-ops, outside files and unknown calls', () => {
+    const t = new Translator(CWD);
+    t.translate({ sessionUpdate: 'tool_call', toolCallId: 'e1', title: 'Edit' });
+    expect(t.diffs({ toolCallId: 'e1', content: [edit('x', 'y')] })).toHaveLength(1);
+    expect(t.diffs({ toolCallId: 'e1', content: [edit('x', 'z')] })).toHaveLength(1);
+    expect(t.diffs({ toolCallId: 'e1', content: [edit('same', 'same')] })).toEqual([]);
+    expect(t.diffs({ toolCallId: 'e1', content: [edit('x', 'y', '/etc/hosts')] })).toEqual([]);
+    expect(t.diffs({ toolCallId: 'e1', content: null })).toEqual([]);
+    expect(t.diffs({ toolCallId: 'e1' })).toEqual([]);
+    expect(
+      t.translate({
+        sessionUpdate: 'tool_call_update',
+        toolCallId: 'unknown',
+        content: [edit('x', 'y')],
+      }),
+    ).toEqual([]);
+    // A new file is all additions.
+    expect(t.diffs({ toolCallId: 'e2', content: [edit(null, 'new\n', `${CWD}/n.ts`)] })).toEqual([
+      {
+        type: 'diff',
+        data: {
+          path: 'n.ts',
+          hunks: [{ oldStart: 0, oldLines: 0, newStart: 1, newLines: 1, lines: ['+new'] }],
+        },
+      },
+    ]);
   });
 });

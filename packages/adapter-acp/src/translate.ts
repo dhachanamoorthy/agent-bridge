@@ -1,4 +1,4 @@
-import type { AgentEvent, EventData } from '@agent-bridge/protocol';
+import { type AgentEvent, type EventData, RelativePath } from '@agent-bridge/protocol';
 import type {
   ContentBlock,
   SessionUpdate,
@@ -7,6 +7,7 @@ import type {
   ToolCallUpdate,
   ToolKind,
 } from '@agentclientprotocol/sdk';
+import { diffHunks } from './line-diff.js';
 
 /** Tool output kept per result; the rest is cut (the phone shows a preview, not a log viewer). */
 const MAX_OUTPUT = 8000;
@@ -73,6 +74,30 @@ function outputText(update: ToolCall | ToolCallUpdate, cwd: string): string | un
   return undefined;
 }
 
+/**
+ * A workspace-relative path for a diff card, or undefined for a file outside the workspace (its edit
+ * is still summarized in the tool result).
+ */
+export function workspacePath(path: string, cwd: string): string | undefined {
+  const rel = relativize(path, cwd);
+  if (rel === path && /^([\\/]|[A-Za-z]:)/.test(path)) return undefined;
+  return RelativePath.safeParse(rel).success ? rel : undefined;
+}
+
+/** FNV-1a, to remember which diffs were sent without keeping file contents. */
+function fingerprint(...parts: string[]): string {
+  let h = 0x811c9dc5;
+  for (const part of parts) {
+    for (let i = 0; i < part.length; i++) {
+      h ^= part.charCodeAt(i);
+      h = Math.imul(h, 0x01000193);
+    }
+    h ^= 0xff;
+    h = Math.imul(h, 0x01000193);
+  }
+  return `${(h >>> 0).toString(36)}:${parts.map((p) => p.length).join(',')}`;
+}
+
 export interface OpenCall {
   name: string;
   summary: string;
@@ -89,6 +114,8 @@ export class Translator {
   readonly #cwd: string;
   readonly #openCalls = new Map<string, OpenCall>();
   readonly #seenCalls = new Set<string>();
+  /** Diffs already sent, so a proposal repeated in later updates shows once. */
+  readonly #sentDiffs = new Set<string>();
   /** Our id of the open assistant message, and the agent's own message id for it (if any). */
   #message: { id: string; agentId: string | undefined } | undefined;
   #ids = 0;
@@ -118,6 +145,26 @@ export class Translator {
       out.push({ type: 'tool.result', data: { callId, status: 'cancelled' } });
     }
     this.#openCalls.clear();
+    return out;
+  }
+
+  /**
+   * `diff` events for the file edits in a tool call's content (proposed or applied), each once. Used
+   * for updates and for the tool call inside a permission request, so a proposed edit shows before
+   * the user answers.
+   */
+  diffs(update: Pick<ToolCallUpdate, 'toolCallId' | 'content'>): AgentEvent[] {
+    const out: AgentEvent[] = [];
+    for (const item of update.content ?? []) {
+      if (item.type !== 'diff') continue;
+      const path = workspacePath(item.path, this.#cwd);
+      if (!path) continue;
+      const key = fingerprint(update.toolCallId, path, item.oldText ?? '\0', item.newText);
+      if (this.#sentDiffs.has(key)) continue;
+      this.#sentDiffs.add(key);
+      const hunks = diffHunks(item.oldText, item.newText);
+      if (hunks) out.push({ type: 'diff', data: { path, hunks } });
+    }
     return out;
   }
 
@@ -180,7 +227,8 @@ export class Translator {
     const open = this.#openCalls.get(callId);
     if (!open) return [];
     if (update.title) open.summary = relativize(update.title, this.#cwd);
-    if (update.status !== 'completed' && update.status !== 'failed') return [];
+    const out = this.diffs(update);
+    if (update.status !== 'completed' && update.status !== 'failed') return out;
     this.#openCalls.delete(callId);
     const result: EventData<'tool.result'> = {
       callId,
@@ -188,7 +236,7 @@ export class Translator {
     };
     const output = outputText(update, this.#cwd);
     if (output !== undefined) result.output = clip(output);
-    const out: AgentEvent[] = [{ type: 'tool.result', data: result }];
+    out.push({ type: 'tool.result', data: result });
     if (this.#openCalls.size === 0) out.push({ type: 'status', data: { state: 'thinking' } });
     return out;
   }

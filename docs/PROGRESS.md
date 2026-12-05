@@ -31,7 +31,7 @@ Playwright 1.65. Post-0.1: headless CLI, generated codemap + check, skills, Open
 
 ## Next
 
-0.1 pre-release (`docs/RELEASE.md`). Then: one real ACP agent (README example), ACP diffs → `diff`, headless CLI.
+0.1 pre-release (`docs/RELEASE.md`). Then: one real ACP agent (README example), headless CLI.
 
 ## Known issues / notes
 
@@ -52,8 +52,8 @@ Playwright 1.65. Post-0.1: headless CLI, generated codemap + check, skills, Open
 - Phase 7: live test not yet run (no `claude` here). Only user settings + root CLAUDE.md text (ADR 0010).
   Subagents/thinking not shown; models are CLI aliases; Windows needs `claude.exe`.
 - `minimumReleaseAgeExclude` (pnpm-workspace): prune over time. Placeholder packages keep smoke tests.
-- Phase 8: not yet run against a real third-party ACP agent. Not shown: thoughts, plans, modes, usage;
-  edits are text summaries (`diffs: false`); Windows `.cmd` shims need their interpreter (no shell).
+- Phase 8: not yet run against a real third-party ACP agent. Not shown: thoughts, plans, modes, usage.
+  ACP edits → `diff` cards (shown before their permission ask). Windows `.cmd` shims need their interpreter.
 - `.changeset/*.md` is excluded from Biome (it rewrote the front matter and broke `changeset version`).
 - Deviations from architecture §5–6: adapters emit `AgentEvent`; `respond(requestId, optionId)`;
   `StartOptions` = `{cwd, model?, resumeId?}`; `hello` carries `token`; `response` frame + `ErrorCode`.

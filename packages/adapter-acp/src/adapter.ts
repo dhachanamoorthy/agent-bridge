@@ -29,8 +29,8 @@ const CAPABILITIES: Capabilities = {
   resume: false,
   permissions: true,
   attachments: false,
-  // Edits are summarized in tool results; `diff` events need hunks computed from old/new text.
-  diffs: false,
+  // ACP diff content (old/new text) becomes `diff` events (line-diff.ts).
+  diffs: true,
   modelSwitch: false,
 };
 

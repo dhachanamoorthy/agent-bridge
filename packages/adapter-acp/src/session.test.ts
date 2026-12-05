@@ -195,6 +195,13 @@ describe('turns', () => {
       type: 'tool.result',
       data: { callId: 'edit-1', status: 'ok', output: 'Edited src/app.ts' },
     });
+    expect(tool).toContainEqual({
+      type: 'diff',
+      data: {
+        path: 'src/app.ts',
+        hunks: [{ oldStart: 1, oldLines: 1, newStart: 1, newLines: 1, lines: ['-a', '+b'] }],
+      },
+    });
     await session.dispose();
   });
 
@@ -284,6 +291,38 @@ describe('permissions', () => {
     });
     await expect(session.respond?.('p1', 'o1')).rejects.toThrow(/unknown permission/);
     await session.dispose();
+  });
+
+  it('shows a proposed edit as a diff before asking about it, once', async () => {
+    const { session, rec } = await open();
+    const from = rec.events.length;
+    await session.send({ text: 'propose', context: [] });
+    const i = await rec.waitFor((e) => e.type === 'permission.request', {
+      from,
+      timeoutMs: 2000,
+      what: 'ask',
+    });
+    expect(rec.events[i - 1]).toEqual({
+      type: 'diff',
+      data: {
+        path: 'src/app.ts',
+        hunks: [{ oldStart: 1, oldLines: 1, newStart: 1, newLines: 1, lines: ['-a', '+b'] }],
+      },
+    });
+    expect(rec.events[i]).toMatchObject({
+      data: { action: 'Edit a file', detail: 'Edit src/app.ts' },
+    });
+    await session.respond?.('p1', 'o1');
+    const end = await rec.waitFor(isTurnEnd, { from, timeoutMs: 2000, what: 'end' });
+    const turn = rec.events.slice(from, end + 1) as AgentEvent[];
+    expect(turn.filter((e) => e.type === 'diff')).toHaveLength(1);
+    expect(turn).toContainEqual({
+      type: 'tool.result',
+      data: { callId: 'edit-p', status: 'ok', output: 'Edited src/app.ts' },
+    });
+    await session.dispose();
+    await rec.waitForClose(1000);
+    expect(validateStream(rec.events)).toEqual([]);
   });
 
   it('closes the card when the agent withdraws its request mid-turn', async () => {

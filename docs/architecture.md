@@ -121,7 +121,7 @@ The protocol package is the single source of truth. It holds TypeScript types, r
 | `permission.request` | Agent needs approval | requestId, action, detail, options |
 | `permission.resolved` | Request no longer waiting (0.3.0) | requestId, optionId (absent = withdrawn) |
 | `status` | Agent state | thinking, running, idle, error |
-| `diff` (reserved) | File change proposal | path, hunks (not rendered in v1) |
+| `diff` | File change (proposed or applied) | path, hunks |
 
 **Client commands:** `session.create`, `prompt.send` (text plus context references), `interrupt`, `permission.respond`, `agents.list`, `files.search`, `sync` (replay from seq N).
 

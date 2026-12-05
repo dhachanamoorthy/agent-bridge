@@ -345,6 +345,8 @@ export class AcpSession implements AgentSession {
           resolve(response);
         },
       });
+      // A proposed edit is shown before the question about it.
+      for (const e of this.#translator.diffs(call)) this.#emit(e);
       this.#emit({ type: 'permission.request', data: { requestId, action, detail, options } });
     });
   }
