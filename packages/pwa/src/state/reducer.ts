@@ -413,6 +413,16 @@ function applyEvent(s: SessionView, event: ProtocolEvent): SessionView {
         ts: event.ts,
       });
     }
+    case 'permission.resolved': {
+      // Answered (by any device; replays restore the choice after a reload) or withdrawn by the agent.
+      const { requestId, optionId } = event.data;
+      return updateItem(s, `p:${requestId}`, (item) => {
+        if (item.kind !== 'permission' || item.state !== 'pending') return item;
+        return optionId !== undefined && item.options.some((o) => o.id === optionId)
+          ? { ...item, state: 'answered', answer: optionId }
+          : { ...item, state: 'closed' };
+      });
+    }
     case 'diff':
       return append(s, `e:${event.seq}`, {
         kind: 'event',

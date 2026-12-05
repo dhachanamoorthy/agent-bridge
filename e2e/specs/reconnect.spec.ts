@@ -47,11 +47,10 @@ async function expectLossless(page: Page, host: Host, wire: Wire): Promise<void>
   await expect(connection(page)).toHaveText('Connected');
   await expect(agentMessages(page).first()).toBeVisible();
   await idle(page);
-  // Known gap: there is no permission-resolved event, so after a reload a device no longer knows which
-  // option it picked (docs/PROGRESS.md). Everything else must match exactly.
+  // Everything must match exactly, including which option was chosen (replayed `permission.resolved`).
   // biome-ignore lint/performance/useDomNodeTextContent: not a DOM node.
   const rebuilt = await timeline(page).innerText();
-  expect(rebuilt).toBe(live.replace(/You chose: [^\n]+/g, 'No longer waiting'));
+  expect(rebuilt).toBe(live);
 }
 
 const CODE = `export function add(a: number, b: number): number {

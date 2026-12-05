@@ -44,6 +44,27 @@ describe('listCandidates', () => {
     ]);
   });
 
+  it('does not mistake carrier-grade NAT (100.64/10) for Tailscale', () => {
+    // An ISP or hotspot hands out 100.72.x.x directly; no Tailscale here.
+    expect(listCandidates({ wwan0: [v4('100.72.1.2')] })).toEqual([
+      { kind: 'lan', address: '100.72.1.2', iface: 'wwan0' },
+      { kind: 'loopback', address: '127.0.0.1', iface: 'loopback' },
+    ]);
+    expect(chooseBind('auto', listCandidates({ wwan0: [v4('100.72.1.2')] }))).toMatchObject({
+      host: '127.0.0.1',
+      kind: 'loopback',
+    });
+  });
+
+  it('recognizes Tailscale by interface name (Linux, Windows) without IPv6', () => {
+    expect(listCandidates({ tailscale0: [v4('100.80.1.1')] })[0]).toEqual({
+      kind: 'tailscale',
+      address: '100.80.1.1',
+      iface: 'tailscale0',
+    });
+    expect(listCandidates({ Tailscale: [v4('100.80.1.2')] })[0]?.kind).toBe('tailscale');
+  });
+
   it('always offers loopback', () => {
     expect(listCandidates({})).toEqual([
       { kind: 'loopback', address: '127.0.0.1', iface: 'loopback' },

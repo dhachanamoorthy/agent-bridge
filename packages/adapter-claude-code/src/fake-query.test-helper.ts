@@ -171,6 +171,23 @@ class FakeQuery implements QueryHandle {
         );
         return;
       }
+      case 'withdraw': {
+        // The SDK aborts its own ask (e.g. the tool call was superseded) and the turn carries on.
+        const toolUseID = `tu_${this.#turn}`;
+        const input = { command: 'make' };
+        this.#emit(assistant(`${id}a`, [{ type: 'tool_use', id: toolUseID, name: 'Bash', input }]));
+        const canUseTool = this.#options.canUseTool;
+        if (!canUseTool) throw new Error('canUseTool missing');
+        const ask = new AbortController();
+        setTimeout(() => ask.abort(), 20);
+        await canUseTool('Bash', input, { signal: ask.signal, toolUseID, requestId: 'req_w' });
+        this.#emit(
+          toolResult(toolUseID, 'skipped', true),
+          ...streamedText(id, ['Skipped.']),
+          result(true),
+        );
+        return;
+      }
       case 'long': {
         this.#emit(
           streamEvent({ type: 'message_start', message: { id } }),

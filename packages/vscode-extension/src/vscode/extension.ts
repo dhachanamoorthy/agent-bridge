@@ -7,7 +7,7 @@ import * as vscode from 'vscode';
 import { type AgentEntry, bundledAgents, selectAgents, workerEnv } from '../agents.js';
 import { Bridge, BridgeError, type Pairing } from '../bridge.js';
 import { findClaudeExecutable } from '../claude-cli.js';
-import { readSettings } from '../settings.js';
+import { offerRestart, readSettings } from '../settings.js';
 import { statusModel } from '../status.js';
 import { PairingPanel } from './pairing-panel.js';
 import { createVscodeContext, workspaceInfo } from './workspace.js';
@@ -62,6 +62,8 @@ export function activate(context: vscode.ExtensionContext): AgentBridgeTestApi {
   });
 
   const logDir = context.storageUri ? join(context.storageUri.fsPath, 'sessions') : undefined;
+  // Set while Choose Default Agent writes the setting (it restarts by itself).
+  let writingDefaultAgent = false;
   const withEnv = (env: Record<string, string> | undefined) => (env ? { env } : {});
   const bridge = new Bridge({
     settings,
@@ -170,16 +172,20 @@ export function activate(context: vscode.ExtensionContext): AgentBridgeTestApi {
         { title: 'Default agent offered on the phone' },
       );
       if (!pick) return;
-      await vscode.workspace
-        .getConfiguration('agentBridge')
-        .update('defaultAgent', pick.id, vscode.ConfigurationTarget.Global);
-      if (bridge.state.status === 'running') await bridge.stop().then(() => start(false));
+      writingDefaultAgent = true;
+      try {
+        await vscode.workspace
+          .getConfiguration('agentBridge')
+          .update('defaultAgent', pick.id, vscode.ConfigurationTarget.Global);
+        if (bridge.state.status === 'running') await bridge.stop().then(() => start(false));
+      } finally {
+        writingDefaultAgent = false;
+      }
     }),
     command('agentBridge.openLogs', () => channel.show()),
     vscode.workspace.onDidChangeConfiguration(async (e) => {
-      if (!e.affectsConfiguration('agentBridge') || bridge.state.status !== 'running') return;
-      if (e.affectsConfiguration('agentBridge.logLevel')) return;
-      if (e.affectsConfiguration('agentBridge.autoStart')) return;
+      if (bridge.state.status !== 'running') return;
+      if (!offerRestart((s) => e.affectsConfiguration(s), writingDefaultAgent)) return;
       const choice = await vscode.window.showInformationMessage(
         'Agent Bridge settings changed. Restart the server to apply them?',
         'Restart',

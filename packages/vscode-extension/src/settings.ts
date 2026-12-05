@@ -122,3 +122,18 @@ export function readSettings(get: SettingGetter): Settings {
   if (claudeCodePath) settings.claudeCodePath = claudeCodePath;
   return settings;
 }
+
+/**
+ * Whether a configuration change should offer a server restart. Log level and auto-start apply
+ * without one; a `defaultAgent` the extension is writing itself (Choose Default Agent, which restarts
+ * on its own) must not prompt for a second restart.
+ */
+export function offerRestart(
+  affects: (section: string) => boolean,
+  writingDefaultAgent: boolean,
+): boolean {
+  if (!affects('agentBridge')) return false;
+  if (affects('agentBridge.logLevel') || affects('agentBridge.autoStart')) return false;
+  if (writingDefaultAgent && affects('agentBridge.defaultAgent')) return false;
+  return true;
+}

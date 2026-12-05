@@ -158,6 +158,7 @@ export class ClaudeCodeSession implements AgentSession {
     const option = PERMISSION_OPTIONS.find((o) => o.id === optionId);
     if (!option) return Promise.reject(new Error(`unknown option: ${optionId}`));
     this.#pending.delete(requestId);
+    this.#emit({ type: 'permission.resolved', data: { requestId, optionId } });
     pending.resolve(
       option.decision === 'allow'
         ? { behavior: 'allow', updatedInput: pending.input }
@@ -244,7 +245,10 @@ export class ClaudeCodeSession implements AgentSession {
     const requestId = `p${this.#requests}`;
     return new Promise<PermissionResult>((resolve) => {
       const onAbort = (): void => {
-        this.#pending.delete(requestId);
+        // The SDK withdrew the ask: close the phone's card too.
+        if (this.#pending.delete(requestId)) {
+          this.#emit({ type: 'permission.resolved', data: { requestId } });
+        }
         resolve({ behavior: 'deny', message: DENIED });
       };
       signal.addEventListener('abort', onAbort, { once: true });
@@ -268,8 +272,11 @@ export class ClaudeCodeSession implements AgentSession {
   }
 
   #denyAll(): void {
-    const pending = [...this.#pending.values()];
+    const pending = [...this.#pending];
     this.#pending.clear();
-    for (const p of pending) p.resolve({ behavior: 'deny', message: DENIED, interrupt: true });
+    for (const [requestId, p] of pending) {
+      this.#emit({ type: 'permission.resolved', data: { requestId } });
+      p.resolve({ behavior: 'deny', message: DENIED, interrupt: true });
+    }
   }
 }

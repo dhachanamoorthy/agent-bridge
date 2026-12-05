@@ -61,6 +61,15 @@ const PermissionRequest = z.object({
   options: z.array(PermissionOption).min(1),
 });
 
+/**
+ * A `permission.request` is no longer waiting (since 0.3.0): answered (`optionId`, from any device) or
+ * withdrawn (no `optionId`: the agent cancelled it, or the turn was interrupted or ended).
+ */
+const PermissionResolved = z.object({
+  requestId: Id,
+  optionId: Id.optional(),
+});
+
 const Status = z.object({
   state: z.enum(['idle', 'thinking', 'running', 'error']),
   detail: z.string().optional(),
@@ -89,6 +98,7 @@ export const eventData = {
   'tool.call': ToolCall,
   'tool.result': ToolResult,
   'permission.request': PermissionRequest,
+  'permission.resolved': PermissionResolved,
   status: Status,
   diff: Diff,
 } as const;
@@ -133,6 +143,7 @@ export const ProtocolEvent = z.discriminatedUnion('type', [
   EnvelopeHeader.extend({ type: z.literal('tool.call'), data: ToolCall, raw }),
   EnvelopeHeader.extend({ type: z.literal('tool.result'), data: ToolResult, raw }),
   EnvelopeHeader.extend({ type: z.literal('permission.request'), data: PermissionRequest, raw }),
+  EnvelopeHeader.extend({ type: z.literal('permission.resolved'), data: PermissionResolved, raw }),
   EnvelopeHeader.extend({ type: z.literal('status'), data: Status, raw }),
   EnvelopeHeader.extend({ type: z.literal('diff'), data: Diff, raw }),
 ]);
@@ -147,6 +158,7 @@ export const AgentEvent = z.discriminatedUnion('type', [
   z.object({ type: z.literal('tool.call'), data: ToolCall, raw }),
   z.object({ type: z.literal('tool.result'), data: ToolResult, raw }),
   z.object({ type: z.literal('permission.request'), data: PermissionRequest, raw }),
+  z.object({ type: z.literal('permission.resolved'), data: PermissionResolved, raw }),
   z.object({ type: z.literal('status'), data: Status, raw }),
   z.object({ type: z.literal('diff'), data: Diff, raw }),
 ]);

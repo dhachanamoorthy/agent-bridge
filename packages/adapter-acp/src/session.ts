@@ -236,6 +236,7 @@ export class AcpSession implements AgentSession {
     if (agentOptionId === undefined)
       return Promise.reject(new Error(`unknown option: ${optionId}`));
     this.#pending.delete(requestId);
+    this.#emit({ type: 'permission.resolved', data: { requestId, optionId } });
     pending.resolve({ outcome: { outcome: 'selected', optionId: agentOptionId } });
     return Promise.resolve();
   }
@@ -330,7 +331,10 @@ export class AcpSession implements AgentSession {
     const requestId = `p${this.#requests}`;
     return new Promise<RequestPermissionResponse>((resolve) => {
       const onAbort = (): void => {
-        this.#pending.delete(requestId);
+        // The agent withdrew the request: close the phone's card too.
+        if (this.#pending.delete(requestId)) {
+          this.#emit({ type: 'permission.resolved', data: { requestId } });
+        }
         resolve(CANCELLED);
       };
       signal.addEventListener('abort', onAbort, { once: true });
@@ -347,8 +351,11 @@ export class AcpSession implements AgentSession {
 
   /** Answer every open permission request with `cancelled` (ACP requires it on cancel). */
   #cancelAll(): void {
-    const pending = [...this.#pending.values()];
+    const pending = [...this.#pending];
     this.#pending.clear();
-    for (const p of pending) p.resolve(CANCELLED);
+    for (const [requestId, p] of pending) {
+      this.#emit({ type: 'permission.resolved', data: { requestId } });
+      p.resolve(CANCELLED);
+    }
   }
 }

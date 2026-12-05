@@ -24,7 +24,9 @@ runAdapterContract('my-agent', {
 - A turn ends with `status` `idle` (or `error` for a failed turn), or `session.ended`. Before that turn-end
   `status`, every opened message has `message.done` and every `tool.call` has a `tool.result`
   (use `cancelled` on interrupt).
-- `permission.request` pauses the turn until `respond`; unknown request/option ids reject.
+- `permission.request` pauses the turn until `respond`; unknown request/option ids reject. Each request
+  that stops waiting gets one `permission.resolved`: with `optionId` when answered, without when the
+  agent withdrew it or the turn was interrupted/ended.
 - `interrupt` ends the running turn; the session stays usable. With no turn it is a no-op.
 - `dispose` emits `session.ended` (last event), completes the iterator, is idempotent; `send` then rejects.
 - Not covered yet: `resume` (needs an agent-native id on the wire — see docs/PROGRESS.md).

@@ -18,6 +18,14 @@ describe('helpers', () => {
     expect(relativize('/a/b', '')).toBe('/a/b');
   });
 
+  it('relativizes Windows paths with either separator', () => {
+    const win = 'C:\\work\\proj';
+    expect(relativize('Edit C:\\work\\proj\\src\\a.ts', win)).toBe('Edit src\\a.ts');
+    expect(relativize('Read C:/work/proj/src/a.ts', win)).toBe('Read src/a.ts');
+    expect(relativize('Edit C:\\work\\proj\\a.ts', 'C:/work/proj/')).toBe('Edit a.ts');
+    expect(relativize('C:\\work\\projects\\x', win)).toBe('C:\\work\\projects\\x');
+  });
+
   it('renders tool content as text', () => {
     expect(contentText(undefined, CWD)).toBeUndefined();
     expect(contentText([], CWD)).toBeUndefined();

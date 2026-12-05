@@ -15,11 +15,23 @@ export function clip(text: string, max = MAX_OUTPUT): string {
   return text.length <= max ? text : `${text.slice(0, max)}\n… (${text.length - max} more chars)`;
 }
 
-/** Show workspace paths relative to the workspace root (ACP payloads carry absolute paths). */
+/**
+ * Show workspace paths relative to the workspace root (ACP payloads carry absolute paths). Windows
+ * roots match with either separator (`C:\w\p\` and `C:/w/p/`), as agents use both.
+ */
 export function relativize(text: string, cwd: string): string {
-  if (!cwd || cwd === '/') return text;
-  const root = cwd.endsWith('/') ? cwd : `${cwd}/`;
-  return text.split(root).join('');
+  const base = cwd.replace(/[\\/]+$/, '');
+  if (!base) return text;
+  const roots = new Set([`${base}/`, `${base}\\`]);
+  if (base.includes('\\')) {
+    const posix = base.replaceAll('\\', '/');
+    roots.add(`${posix}/`);
+  } else if (/^[A-Za-z]:\//.test(base)) {
+    roots.add(`${base.replaceAll('/', '\\')}\\`);
+  }
+  let out = text;
+  for (const root of roots) out = out.split(root).join('');
+  return out;
 }
 
 function blockText(block: ContentBlock): string | undefined {

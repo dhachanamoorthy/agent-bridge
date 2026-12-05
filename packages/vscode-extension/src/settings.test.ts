@@ -1,6 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_PORT, normalizeBaseUrl, readAcpAgents, readSettings } from './settings.js';
+import {
+  DEFAULT_PORT,
+  normalizeBaseUrl,
+  offerRestart,
+  readAcpAgents,
+  readSettings,
+} from './settings.js';
 
 const from = (values: Record<string, unknown>) => readSettings((key) => values[key]);
 
@@ -141,5 +147,26 @@ describe('contributed settings', () => {
     'acpAgents',
   ])('agentBridge.%s is machine scoped', (key) => {
     expect(props[`agentBridge.${key}`]?.scope).toBe('machine');
+  });
+});
+
+describe('offerRestart', () => {
+  const changed =
+    (...keys: string[]) =>
+    (section: string) =>
+      keys.some((k) => k === section || k.startsWith(`${section}.`));
+
+  it('offers a restart for settings that need one', () => {
+    expect(offerRestart(changed('agentBridge.port'), false)).toBe(true);
+    expect(offerRestart(changed('agentBridge.defaultAgent'), false)).toBe(true);
+  });
+
+  it('skips other extensions, live-applied settings and its own default-agent write', () => {
+    expect(offerRestart(changed('editor.fontSize'), false)).toBe(false);
+    expect(offerRestart(changed('agentBridge.logLevel'), false)).toBe(false);
+    expect(offerRestart(changed('agentBridge.autoStart'), false)).toBe(false);
+    expect(offerRestart(changed('agentBridge.defaultAgent'), true)).toBe(false);
+    // Only that write is suppressed.
+    expect(offerRestart(changed('agentBridge.port'), true)).toBe(true);
   });
 });

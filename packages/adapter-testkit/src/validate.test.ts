@@ -53,6 +53,21 @@ describe('validateStream', () => {
     ['unknown result', [started, result('c')], 'unknown call'],
     ['duplicate result', [started, call('c'), result('c'), result('c')], 'duplicate result'],
     ['duplicate request', [started, perm('p'), perm('p')], 'duplicate permission.request'],
+    [
+      'resolved unknown request',
+      [started, { type: 'permission.resolved', data: { requestId: 'x' } }],
+      'resolved unknown permission x',
+    ],
+    [
+      'resolved twice',
+      [
+        started,
+        perm('p'),
+        { type: 'permission.resolved', data: { requestId: 'p', optionId: 'a' } },
+        { type: 'permission.resolved', data: { requestId: 'p' } },
+      ],
+      'duplicate permission.resolved p',
+    ],
     ['open message', [started, delta('m'), idle], 'message m open'],
     ['open call', [started, call('c'), idle], 'tool call c open'],
   ])('flags %s', (_name, events, message) => {

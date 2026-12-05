@@ -6,7 +6,7 @@ Playwright 1.65. Post-0.1: headless CLI, generated codemap + check, skills, Open
 
 ## Status
 
-- [x] **Phases 0–3** — scaffold + guardrails (ADRs 0001–0007); protocol v0 (`PROTOCOL_VERSION` 0.2.0);
+- [x] **Phases 0–3** — scaffold + guardrails (ADRs 0001–0007); protocol v0 (`PROTOCOL_VERSION` 0.3.0);
       mock adapter + testkit; server + context. See each package's AGENTS.md.
 - [x] **Phase 4 — PWA.** Transport, reducer, `Client`, renderers, drawer, model picker, markdown, cards,
       composer, context picker, SW offline shell, themes. 73 KB gz (`size` in CI). See `packages/pwa/AGENTS.md`.
@@ -42,8 +42,8 @@ ACP agent and note its command in the README, `diff` events from ACP diffs, head
   delta/done (`user-<n>`). `resume` is untestable until an agent-native resume id reaches the client.
 - `sessions.list` deferred (4a): session ids live per device (rebuilt via `sync(0)`). `ping` (0.2.0): an
   older server's `unsupported` = alive. Enums (status, end reason, error code) are closed: new value = major.
-- No permission-resolved event: cards close on local answer, turn end or `not_found`; other devices see an
-  answer at turn end; after a reload the chosen option is not shown. `main.tsx`/`sw.ts` are E2E-only.
+- `permission.resolved` (protocol 0.3.0): adapters emit it on answer (`optionId`) or withdrawal, so every
+  device and a reload show the outcome; cards also still close at turn end. `main.tsx`/`sw.ts` are E2E-only.
 - E2E: WebKit may deliver a frame after close (harmless). Send/Stop share a node: a tap mid-switch stops.
 - PWA deferrals: no optimistic user bubble (server echoes the prompt), no drawer "resume" (needs a resume
   id), no editor/selection preselect (needs host API). Plain-http Tailscale/LAN gets no offline shell.

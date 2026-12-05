@@ -16,7 +16,7 @@ export function isTurnEnd(event: AgentEvent): boolean {
  * 3. `message.delta` never follows that message's `message.done`; a message keeps one role;
  *    `message.done` needs at least one prior delta and appears once.
  * 4. `tool.call` ids are unique; each `tool.result` matches an earlier call and appears once.
- * 5. `permission.request` ids are unique.
+ * 5. `permission.request` ids are unique; `permission.resolved` names an earlier request, once.
  * 6. At a turn end (`status` idle/error) no message or tool call is left open.
  */
 export function validateStream(events: readonly unknown[]): string[] {
@@ -24,6 +24,7 @@ export function validateStream(events: readonly unknown[]): string[] {
   const messages = new Map<string, { role: string; done: boolean }>();
   const calls = new Map<string, { done: boolean }>();
   const requests = new Set<string>();
+  const resolved = new Set<string>();
   let ended = false;
 
   events.forEach((input, i) => {
@@ -79,6 +80,13 @@ export function validateStream(events: readonly unknown[]): string[] {
         }
         requests.add(event.data.requestId);
         break;
+      case 'permission.resolved': {
+        const id = event.data.requestId;
+        if (!requests.has(id)) violations.push(`${at}: resolved unknown permission ${id}`);
+        else if (resolved.has(id)) violations.push(`${at}: duplicate permission.resolved ${id}`);
+        resolved.add(id);
+        break;
+      }
       case 'status':
       case 'diff':
         break;

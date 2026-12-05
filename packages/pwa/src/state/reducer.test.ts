@@ -229,6 +229,33 @@ describe('reducer: permissions', () => {
     ]);
   });
 
+  it('permission.resolved answers a card from any device, or closes a withdrawn one', () => {
+    const answered = session(
+      run([...base, event(ev(4, 'permission.resolved', { requestId: 'r1', optionId: 'deny' }))]),
+    );
+    expect(answered.items[0]).toMatchObject({ state: 'answered', answer: 'deny' });
+    const withdrawn = session(
+      run([...base, event(ev(4, 'permission.resolved', { requestId: 'r1' }))]),
+    );
+    expect(withdrawn.items[0]).toMatchObject({ state: 'closed' });
+    expect(withdrawn.items[0]).not.toHaveProperty('answer');
+    // An option the card never offered closes it rather than inventing an answer.
+    const odd = session(
+      run([...base, event(ev(4, 'permission.resolved', { requestId: 'r1', optionId: 'zzz' }))]),
+    );
+    expect(odd.items[0]).toMatchObject({ state: 'closed' });
+    // A local answer stands; unknown requests are ignored.
+    const local = run([
+      ...base,
+      { type: 'permission.answered', sessionId: 's1', requestId: 'r1', optionId: 'allow' },
+      event(ev(4, 'permission.resolved', { requestId: 'r1', optionId: 'allow' })),
+      event(ev(5, 'permission.resolved', { requestId: 'nope' })),
+    ]);
+    expect(session(local).items).toEqual([
+      expect.objectContaining({ kind: 'permission', state: 'answered', answer: 'allow' }),
+    ]);
+  });
+
   it('records a local answer and ignores later answers or closes', () => {
     const state = run([
       ...base,

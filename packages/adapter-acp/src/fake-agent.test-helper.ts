@@ -26,11 +26,12 @@ export interface FakeAgentLog {
 }
 
 const SESSION = 'fake-session';
+const CANCELLED_OUTCOME = { outcome: { outcome: 'cancelled' } } as const;
 const tick = (ms = 5): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
 /**
  * A scripted in-process ACP agent (the SDK's own `agent()` app), connected without a process.
- * The prompt text picks the script: `permission`, `long`, `tool`, `refuse`, `fail`, `crash`,
+ * The prompt text picks the script: `permission`, `withdraw`, `long`, `tool`, `refuse`, `fail`, `crash`,
  * `chunks` (two agent messages); anything else answers "Hello world".
  */
 export function fakeAgent(opts: FakeAgentOptions = {}): { connect: Connector; log: FakeAgentLog } {
@@ -86,6 +87,24 @@ export function fakeAgent(opts: FakeAgentOptions = {}): { connect: Connector; lo
             ],
           });
           await say(client, allowed ? 'Listed.' : 'Okay, skipped.');
+          return 'end_turn';
+        }
+        case 'withdraw': {
+          // Ask, then cancel the JSON-RPC request ($/cancel_request) and carry on.
+          const abort = new AbortController();
+          const asked = client.request(
+            'session/request_permission',
+            {
+              sessionId: SESSION,
+              toolCall: { toolCallId: 'call-w', title: 'Run make' },
+              options: [{ optionId: 'yes', name: 'Allow', kind: 'allow_once' }],
+            },
+            { cancellationSignal: abort.signal },
+          );
+          await tick(20);
+          abort.abort();
+          const res = await asked.catch(() => CANCELLED_OUTCOME);
+          await say(client, `withdrawn: ${res.outcome.outcome}`);
           return 'end_turn';
         }
         case 'long':

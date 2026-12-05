@@ -32,6 +32,7 @@ export const sampleEventData: { [T in EventType]: EventData<T> } = {
       { id: 'deny', label: 'Deny', decision: 'deny' },
     ],
   },
+  'permission.resolved': { requestId: 'r1', optionId: 'allow' },
   status: { state: 'thinking' },
   diff: {
     path: 'src/a.ts',

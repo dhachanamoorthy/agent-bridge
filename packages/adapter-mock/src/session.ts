@@ -76,6 +76,7 @@ export class MockSession implements AgentSession {
     const decision = pending.optionIds.get(optionId);
     if (!decision) return Promise.reject(new Error(`unknown option: ${optionId}`));
     this.#pending.delete(requestId);
+    this.#emit({ type: 'permission.resolved', data: { requestId, optionId } });
     pending.resolve(decision);
     return Promise.resolve();
   }
@@ -121,11 +122,19 @@ export class MockSession implements AgentSession {
       else fatal = err instanceof Error ? err.message : String(err);
     } finally {
       this.#closeOpen();
-      this.#pending.clear();
+      this.#withdrawAll();
       this.#turn = undefined;
     }
     if (fatal !== undefined) this.#end('error', fatal);
     else this.#emit({ type: 'status', data: end });
+  }
+
+  /** Every request still waiting is withdrawn (the turn is over). */
+  #withdrawAll(): void {
+    for (const requestId of this.#pending.keys()) {
+      this.#emit({ type: 'permission.resolved', data: { requestId } });
+    }
+    this.#pending.clear();
   }
 
   #closeOpen(): void {
@@ -201,7 +210,9 @@ export class MockSession implements AgentSession {
     const { action, detail, options } = step;
     return new Promise<Decision>((resolve, reject) => {
       const onAbort = (): void => {
-        this.#pending.delete(requestId);
+        if (this.#pending.delete(requestId)) {
+          this.#emit({ type: 'permission.resolved', data: { requestId } });
+        }
         reject(new Aborted());
       };
       if (signal.aborted) return onAbort();

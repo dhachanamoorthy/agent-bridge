@@ -28,6 +28,17 @@ export function isTailscaleAddress(address: string): boolean {
 }
 
 /**
+ * Whether an interface is Tailscale's. 100.64.0.0/10 alone is not proof: it is also carrier-grade NAT
+ * space (RFC 6598) that ISPs and hotspots hand out. Tailscale names its interface `tailscale0` (Linux)
+ * or `Tailscale` (Windows); on macOS it is a generic `utun`, recognized by Tailscale's own IPv6 range
+ * (fd7a:115c:a1e0::/48), which it assigns next to the IPv4 address.
+ */
+function isTailscaleInterface(name: string, list: readonly NetInterface[]): boolean {
+  if (/tailscale/i.test(name)) return true;
+  return list.some((i) => isIPv6(i.address) && isTailscaleAddress(i.address));
+}
+
+/**
  * Addresses a phone could use to reach this machine, best first: Tailscale (encrypted overlay), then
  * private LAN (plain HTTP — see SECURITY.md), then loopback. IPv4 before IPv6; link-local is skipped
  * because a URL to it needs a zone id.
@@ -35,11 +46,13 @@ export function isTailscaleAddress(address: string): boolean {
 export function listCandidates(interfaces: Interfaces): Candidate[] {
   const out: Candidate[] = [];
   for (const [iface, list] of Object.entries(interfaces)) {
+    const tailscale = isTailscaleInterface(iface, list ?? []);
     for (const info of list ?? []) {
       if (info.internal) continue;
       const address = info.address;
       if (address.toLowerCase().startsWith('fe80:') || address.startsWith('169.254.')) continue;
-      if (isTailscaleAddress(address)) out.push({ kind: 'tailscale', address, iface });
+      // A bare 100.64/10 address elsewhere is carrier NAT: private (LAN), never labelled Tailscale.
+      if (tailscale && isTailscaleAddress(address)) out.push({ kind: 'tailscale', address, iface });
       else if (classifyAddress(address) === 'private') out.push({ kind: 'lan', address, iface });
     }
   }

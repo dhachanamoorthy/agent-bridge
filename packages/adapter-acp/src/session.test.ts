@@ -278,8 +278,31 @@ describe('permissions', () => {
       type: 'tool.result',
       data: { callId: 'call-1', status: 'error', output: 'denied by user' },
     });
+    expect(events).toContainEqual({
+      type: 'permission.resolved',
+      data: { requestId: 'p1', optionId: 'o3' },
+    });
     await expect(session.respond?.('p1', 'o1')).rejects.toThrow(/unknown permission/);
     await session.dispose();
+  });
+
+  it('closes the card when the agent withdraws its request mid-turn', async () => {
+    const { session, rec } = await open();
+    const events = await turn(session, rec, 'withdraw');
+    const i = events.findIndex((e) => e.type === 'permission.request');
+    expect(events[i]).toMatchObject({
+      data: { requestId: 'p1', action: 'Use a tool', detail: 'Run make' },
+    });
+    expect(events.slice(i + 1)).toContainEqual({
+      type: 'permission.resolved',
+      data: { requestId: 'p1' },
+    });
+    // The turn went on after the withdrawal, and answering now is refused.
+    expect(events.at(-1)).toEqual({ type: 'status', data: { state: 'idle' } });
+    await expect(session.respond?.('p1', 'o1')).rejects.toThrow(/unknown permission/);
+    await session.dispose();
+    await rec.waitForClose(1000);
+    expect(validateStream(rec.events)).toEqual([]);
   });
 
   it('rejects an unknown option and keeps the request open', async () => {
@@ -299,6 +322,10 @@ describe('permissions', () => {
       data: { state: 'idle', detail: 'interrupted' },
     });
     expect(fake.log.cancels).toBe(1);
+    expect(rec.events.slice(from, end)).toContainEqual({
+      type: 'permission.resolved',
+      data: { requestId: 'p1' },
+    });
     expect(rec.events.slice(from, end)).toContainEqual({
       type: 'tool.result',
       data: { callId: 'call-1', status: 'cancelled' },

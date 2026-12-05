@@ -28,6 +28,11 @@ async function runTurn(session: AgentSession, rec: EventRecorder, text: string) 
   return rec.events.slice(from, end + 1) as AgentEvent[];
 }
 
+async function runTurnEnd(rec: EventRecorder, from: number) {
+  const end = await rec.waitFor(isTurnEnd, { from });
+  return rec.events.slice(from, end + 1) as AgentEvent[];
+}
+
 async function finish(session: AgentSession, rec: EventRecorder) {
   await session.dispose();
   await rec.waitForClose(2000);
@@ -116,6 +121,24 @@ describe('ClaudeCodeSession', () => {
       type: 'tool.result',
       data: { callId: 'tu_1', status: 'error', output: 'denied' },
     });
+    await finish(session, rec);
+  });
+
+  it('records the answer, and closes the card when the SDK withdraws its ask', async () => {
+    const { session, rec } = await start();
+    const from = rec.events.length;
+    await session.send(prompt('permission'));
+    await rec.waitFor((e) => e.type === 'permission.request', { from });
+    await session.respond?.('p1', 'allow');
+    const answered = await runTurnEnd(rec, from);
+    expect(answered).toContainEqual({
+      type: 'permission.resolved',
+      data: { requestId: 'p1', optionId: 'allow' },
+    });
+    const withdrawn = await runTurn(session, rec, 'withdraw');
+    expect(withdrawn).toContainEqual({ type: 'permission.resolved', data: { requestId: 'p2' } });
+    expect(withdrawn.at(-1)).toEqual({ type: 'status', data: { state: 'idle' } });
+    await expect(session.respond?.('p2', 'allow')).rejects.toThrow(/unknown permission/);
     await finish(session, rec);
   });
 
