@@ -74,6 +74,7 @@ const ICONS = {
   warn: '<path d="M8 2.5 14 13.5H2zM8 6.5v3M8 11.5v.01"/>',
   error: '<path d="M8 14A6 6 0 1 0 8 2a6 6 0 0 0 0 12zM6 6l4 4m0-4-4 4"/>',
   play: '<path d="M5 3.5v9l7-4.5z"/>',
+  info: '<path d="M8 14A6 6 0 1 0 8 2a6 6 0 0 0 0 12zM8 7.5v4M8 5v.01"/>',
 } as const;
 
 function icon(name: keyof typeof ICONS): string {
@@ -120,13 +121,19 @@ function bodyHtml(input: PairingViewInput): string {
       return `<div class="state"><p class="error" role="alert">${icon('error')}<span>${escapeHtml(state.message)}</span></p>
 <button data-action="start">Try again</button></div>`;
     case 'running': {
-      const warning = state.localOnly
-        ? `<p class="warn" role="note">${icon('warn')}<span>This address only works on this computer. To reach it from your phone,
-run Tailscale (then restart Agent Bridge) or set <code>agentBridge.pairingUrl</code>.</span></p>`
-        : state.phoneUrl.startsWith('http://') && state.bindKind !== 'tailscale'
-          ? `<p class="warn" role="note">${icon('warn')}<span>Plain HTTP on this network: anyone on it can watch the traffic.
+      const warning = state.tunnel
+        ? `<p class="note" role="note">${icon('info')}<span>${
+            state.tunnel === 'cloudflare-quick'
+              ? 'Public through a Cloudflare quick tunnel. Its address changes every time Agent Bridge starts, so phones pair again after a restart.'
+              : 'Public through your server over SSH.'
+          } Anyone can open this address, but only devices you pair get in.</span></p>`
+        : state.localOnly
+          ? `<p class="warn" role="note">${icon('warn')}<span>This address only works on this computer. To reach it from your phone,
+run Tailscale (then restart Agent Bridge), turn on <code>agentBridge.tunnel</code>, or set <code>agentBridge.pairingUrl</code>.</span></p>`
+          : state.phoneUrl.startsWith('http://') && state.bindKind !== 'tailscale'
+            ? `<p class="warn" role="note">${icon('warn')}<span>Plain HTTP on this network: anyone on it can watch the traffic.
 Prefer Tailscale.</span></p>`
-          : '';
+            : '';
       const expired = !pairing || pairing.expiresAt <= input.now;
       const pairingBlock = expired
         ? `<div class="empty-pair"><p class="muted">${pairing ? 'The code expired.' : 'Create a one-time code to pair a phone.'}</p>
@@ -186,9 +193,11 @@ button.danger { margin-top: 12px; color: var(--vscode-errorForeground); }
 .state p { display: flex; align-items: center; gap: 8px; margin: 16px 0 12px; }
 .spinner { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--vscode-progressBar-background); border-right-color: transparent; animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
-.warn, .error { display: flex; gap: 8px; align-items: flex-start; padding: 8px 10px; border-radius: 3px; }
+.warn, .error, .note { display: flex; gap: 8px; align-items: flex-start; padding: 8px 10px; border-radius: 3px; }
 .warn { background: var(--vscode-inputValidation-warningBackground); border: 1px solid var(--vscode-inputValidation-warningBorder); }
 .warn .icon { color: var(--vscode-editorWarning-foreground); margin-top: 2px; }
+.note { background: var(--vscode-inputValidation-infoBackground); border: 1px solid var(--vscode-inputValidation-infoBorder); }
+.note .icon { color: var(--vscode-editorInfo-foreground); margin-top: 2px; }
 .error { color: var(--vscode-errorForeground); background: var(--vscode-inputValidation-errorBackground); border: 1px solid var(--vscode-inputValidation-errorBorder); }
 .pair { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; padding: 16px; border: 1px solid var(--vscode-widget-border, var(--vscode-panel-border)); border-radius: 6px; background: var(--vscode-sideBar-background, transparent); }
 .qr { background: #fff; padding: 10px; width: 200px; height: 200px; border-radius: 6px; flex: none; }

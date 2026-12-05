@@ -31,7 +31,8 @@ Playwright 1.65. Post-0.1: headless CLI, generated codemap + check, skills, Open
 
 ## Next
 
-0.1 pre-release (`docs/RELEASE.md`). Then: one real ACP agent (README example), headless CLI.
+0.1 pre-release (`docs/RELEASE.md`): 0.1.0 bumped, all gates green; left: publisher id, .vsix +
+manual phone test, publish, tag. Then: one real ACP agent (README example), headless CLI.
 
 ## Known issues / notes
 
@@ -49,11 +50,11 @@ Playwright 1.65. Post-0.1: headless CLI, generated codemap + check, skills, Open
 - Phase 6: server runs in the extension host; agents forked per session. Only root `.gitignore`s are read
   (`!` dropped → over-ignores); brace globs in `files.exclude` filter search, not reads. Not done: max
   session length, Open VSX. `publisher` is still a placeholder (see RELEASE.md).
-- Phase 7: live test not yet run (no `claude` here). Only user settings + root CLAUDE.md text (ADR 0010).
+- Phase 7: live test passed 2026-12-05 (13/13, local `claude`). Only user settings + root CLAUDE.md text (ADR 0010).
   Subagents/thinking not shown; models are CLI aliases; Windows needs `claude.exe`.
 - `minimumReleaseAgeExclude` (pnpm-workspace): prune over time. Placeholder packages keep smoke tests.
 - Phase 8: not yet run against a real third-party ACP agent. Not shown: thoughts, plans, modes, usage.
   ACP edits → `diff` cards (shown before their permission ask). Windows `.cmd` shims need their interpreter.
-- `.changeset/*.md` is excluded from Biome (it rewrote the front matter and broke `changeset version`).
+- `.changeset/*.md` excluded from Biome (broke front matter); changesets `format: false` (bad Biome call).
 - Deviations from architecture §5–6: adapters emit `AgentEvent`; `respond(requestId, optionId)`;
   `StartOptions` = `{cwd, model?, resumeId?}`; `hello` carries `token`; `response` frame + `ErrorCode`.

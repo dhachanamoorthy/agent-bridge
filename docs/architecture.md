@@ -325,6 +325,8 @@ This tool can read files and run commands on a developer's machine, so a leaked 
 | Prompt injection from repository files | Treat file content as data. Show tool calls clearly before approval. Never auto-approve shell commands from the PWA. |
 | Path traversal in context references | The host resolves every path against workspace roots and rejects anything outside them or matching ignore rules. |
 | Secrets in logs or events | Redact tokens and common secret patterns before logging. Respect ignore files when searching. |
+| Server reachable from the internet through an opt-in tunnel (ADR 0011) | The server stays on loopback. The tunnel is machine-scoped and off by default. Pairing codes are single-use and expire after 5 minutes. Failures are limited per client address taken from the proxy headers, which are trusted only from loopback peers. Device tokens can be revoked. |
+| TLS ends at a third party (Cloudflare quick tunnel) | The README documents this. The `ssh` tunnel to the user's own server keeps TLS end to end. |
 | Plain HTTP on a LAN | Recommend Tailscale or another encrypted overlay. Offer optional TLS. Document the risk of plain LAN use. |
 | Malicious or buggy adapter | Adapters run in child processes with a minimal environment, and capabilities are declared and enforced. |
 

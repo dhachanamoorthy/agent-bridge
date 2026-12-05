@@ -1,0 +1,100 @@
+name: Release
+# Pushing a tag `v<version>` (matching packages/vscode-extension/package.json) builds the .vsix and
+# publishes it as a GitHub Release, with that version's CHANGELOG.md section as the notes.
+# Odd minor versions (0.1.x, 0.3.x) and versions with a `-suffix` are marked pre-release, the same
+# rule the Marketplace uses (docs/RELEASE.md).
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: read
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Check the tag matches the extension version
+        id: version
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          manifest="$(node -p "require('./packages/vscode-extension/package.json').version")"
+          if [ "$version" != "$manifest" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match the extension version $manifest."
+            exit 1
+          fi
+          minor="$(echo "$version" | cut -d. -f2)"
+          prerelease=false
+          if [ $((minor % 2)) -eq 1 ] || [[ "$version" == *-* ]]; then prerelease=true; fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check
+      - run: xvfb-run -a pnpm test:vscode
+
+      - name: Package the extension
+        env:
+          PRERELEASE: ${{ steps.version.outputs.prerelease }}
+        run: |
+          if [ "$PRERELEASE" = true ]; then pnpm package:vsix -- --pre-release; else pnpm package:vsix; fi
+
+      - name: Collect assets and release notes
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          mkdir -p dist-release
+          vsix="dist-release/agent-bridge-$VERSION.vsix"
+          cp packages/vscode-extension/agent-bridge.vsix "$vsix"
+          (cd dist-release && sha256sum "agent-bridge-$VERSION.vsix" > "agent-bridge-$VERSION.vsix.sha256")
+          # The `## <version>` section of the changelog, up to the next `## ` heading.
+          awk -v v="$VERSION" '
+            $0 == "## " v { on = 1; next }
+            on && /^## / { exit }
+            on { print }
+          ' packages/vscode-extension/CHANGELOG.md > dist-release/notes.md
+          if [ ! -s dist-release/notes.md ]; then
+            echo "::error::packages/vscode-extension/CHANGELOG.md has no '## $VERSION' section."
+            exit 1
+          fi
+          cat >> dist-release/notes.md <<EOF
+
+          ## Install
+
+          Download \`agent-bridge-$VERSION.vsix\` below, then in VS Code run **Extensions: Install from VSIX…**,
+          or: \`code --install-extension agent-bridge-$VERSION.vsix\`.
+          Check the file with \`sha256sum -c agent-bridge-$VERSION.vsix.sha256\`.
+          EOF
+
+      - name: Publish the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+          PRERELEASE: ${{ steps.version.outputs.prerelease }}
+        run: |
+          assets=("dist-release/agent-bridge-$VERSION.vsix" "dist-release/agent-bridge-$VERSION.vsix.sha256")
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            # A re-run replaces the assets of the existing release.
+            gh release upload "$GITHUB_REF_NAME" "${assets[@]}" --clobber
+          else
+            flags=()
+            if [ "$PRERELEASE" = true ]; then flags+=(--prerelease); fi
+            gh release create "$GITHUB_REF_NAME" "${assets[@]}" \
+              --verify-tag \
+              --title "Agent Bridge $VERSION" \
+              --notes-file dist-release/notes.md \
+              "${flags[@]}"
+          fi

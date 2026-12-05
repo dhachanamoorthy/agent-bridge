@@ -86,6 +86,7 @@ const { dependencies, devDependencies, scripts, private: _private, type: _type, 
 manifest.name = 'agent-bridge';
 await writeFile(`${out}package.json`, `${JSON.stringify(manifest, null, 2)}\n`);
 await cp(`${pkgDir}README.md`, `${out}README.md`);
+await cp(`${pkgDir}CHANGELOG.md`, `${out}CHANGELOG.md`);
 await cp(`${pkgDir}../../LICENSE`, `${out}LICENSE`);
 await writeFile(`${out}.vscodeignore`, '**/*.map\n');
 

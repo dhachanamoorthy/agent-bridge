@@ -2,6 +2,7 @@ import { mkdir } from 'node:fs/promises';
 import type { ContextService, WorkspaceRoot } from '@agent-bridge/context';
 import type { AgentAdapter } from '@agent-bridge/protocol';
 import {
+  classifyAddress,
   type DeviceInfo,
   DeviceRegistry,
   type Logger,
@@ -23,6 +24,7 @@ import {
   phoneBaseUrl,
 } from './network.js';
 import type { Settings } from './settings.js';
+import type { Tunnel, TunnelSettings } from './tunnel.js';
 
 export type BridgeState =
   | { status: 'stopped' }
@@ -36,6 +38,8 @@ export type BridgeState =
       bindKind: CandidateKind | 'explicit';
       /** Only this computer can open `phoneUrl`. */
       localOnly: boolean;
+      /** Public access through this tunnel (ADR 0011). */
+      tunnel?: TunnelSettings['kind'];
       agents: { id: string; displayName: string }[];
       devices: DeviceInfo[];
     }
@@ -67,6 +71,15 @@ export interface BridgeDeps {
   logDir?: string;
   log: Logger;
   startServer?: (opts: ServerOptions) => Promise<RunningServer>;
+  /**
+   * Start the configured tunnel to the local server port. `onUrl` reports a changed public URL
+   * after a restart. Without it, a configured tunnel is refused.
+   */
+  startTunnel?: (
+    settings: TunnelSettings,
+    port: number,
+    hooks: { onUrl(url: string): void },
+  ) => Tunnel | Promise<Tunnel>;
 }
 
 /** A refusal the user can act on (shown as-is). */
@@ -85,6 +98,7 @@ interface Running {
   phoneUrl: string;
   bindKind: CandidateKind | 'explicit';
   agents: { id: string; displayName: string }[];
+  tunnel?: { kind: TunnelSettings['kind']; dispose(): Promise<void> };
 }
 
 function message(e: unknown): string {
@@ -185,6 +199,7 @@ export class Bridge {
       phoneUrl: r.phoneUrl,
       bindKind: r.bindKind,
       localOnly: isLocalOnly(r.phoneUrl),
+      ...(r.tunnel ? { tunnel: r.tunnel.kind } : {}),
       agents: r.agents,
       devices: r.devices.list(),
     };
@@ -203,9 +218,26 @@ export class Bridge {
     const [cwd] = workspace.roots;
     if (!cwd) throw new BridgeError('Open a folder or workspace first.');
 
+    const tunnelSettings = settings.tunnel;
+    if (tunnelSettings?.kind === 'invalid') throw new BridgeError(tunnelSettings.message);
+    const startTunnel = deps.startTunnel;
+    if (tunnelSettings && !startTunnel) throw new BridgeError('Tunnels are not available here.');
+
     const candidates: Candidate[] = listCandidates(deps.interfaces());
-    const bind = chooseBind(settings.bindAddress, candidates);
+    // A tunnel is the only way in from outside, so the server itself stays on loopback (ADR 0011).
+    const bind = chooseBind(
+      tunnelSettings && settings.bindAddress === 'auto' ? 'loopback' : settings.bindAddress,
+      candidates,
+    );
     if (!bind.ok) throw new BridgeError(bind.message);
+    if (tunnelSettings && classifyAddress(bind.host) !== 'loopback') {
+      throw new BridgeError(
+        `agentBridge.tunnel needs a loopback bind; set agentBridge.bindAddress to "auto" or "loopback" (it is "${settings.bindAddress}").`,
+      );
+    }
+    if (tunnelSettings && settings.pairingUrl) {
+      log.warn('agentBridge.pairingUrl is ignored while a tunnel is on');
+    }
 
     const entries = deps.agents();
     if (entries.length === 0) {
@@ -244,7 +276,9 @@ export class Bridge {
     });
 
     const extraHosts = [...settings.hostnames];
-    if (settings.pairingUrl) extraHosts.push(new URL(settings.pairingUrl).hostname);
+    if (settings.pairingUrl && !tunnelSettings) {
+      extraHosts.push(new URL(settings.pairingUrl).hostname);
+    }
     let server: RunningServer;
     try {
       server = await (deps.startServer ?? realStartServer)({
@@ -255,6 +289,7 @@ export class Bridge {
         port: settings.port,
         allowAllInterfaces: settings.allowAllInterfaces,
         hostnames: extraHosts,
+        trustProxy: tunnelSettings !== undefined,
         staticDir: deps.staticDir,
         log: log.child({ component: 'server' }),
       });
@@ -273,13 +308,47 @@ export class Bridge {
       throw new BridgeError(`Agent Bridge could not start: ${message(e)}`);
     }
 
-    const phoneUrl = phoneBaseUrl({
-      host: server.host,
-      port: server.port,
-      pairingUrl: settings.pairingUrl,
-      candidates,
+    let tunnel: Running['tunnel'];
+    let tunnelUrl: string | undefined;
+    if (tunnelSettings && startTunnel) {
+      let started: Tunnel | undefined;
+      try {
+        started = await startTunnel(tunnelSettings, server.port, {
+          onUrl: (url) => {
+            server.allowHostname(new URL(url).hostname);
+            const r = this.#running;
+            if (r?.server !== server) return;
+            r.phoneUrl = url;
+            log.warn('tunnel URL changed; paired phones must pair again', { url });
+            this.#set(this.#runningState());
+          },
+        });
+        tunnelUrl = await started.url;
+        server.allowHostname(new URL(tunnelUrl).hostname);
+        tunnel = { kind: tunnelSettings.kind, dispose: started.dispose };
+      } catch (e) {
+        await started?.dispose();
+        await server.close();
+        await sessions.dispose();
+        await saver.flush();
+        throw new BridgeError(`Could not open the tunnel: ${message(e)}`);
+      }
+    }
+
+    const phoneUrl =
+      tunnelUrl ??
+      phoneBaseUrl({
+        host: server.host,
+        port: server.port,
+        pairingUrl: settings.pairingUrl,
+        candidates,
+      });
+    log.info('agent bridge started', {
+      url: server.url,
+      phoneUrl,
+      bind: bind.kind,
+      ...(tunnel ? { tunnel: tunnel.kind } : {}),
     });
-    log.info('agent bridge started', { url: server.url, phoneUrl, bind: bind.kind });
     return {
       server,
       sessions,
@@ -288,10 +357,16 @@ export class Bridge {
       phoneUrl,
       bindKind: bind.kind,
       agents: adapters.map((a) => ({ id: a.id, displayName: a.displayName })),
+      ...(tunnel ? { tunnel } : {}),
     };
   }
 
   async #shutdown(r: Running): Promise<void> {
+    try {
+      await r.tunnel?.dispose();
+    } catch (e) {
+      this.#deps.log.warn('tunnel stop failed', { error: e });
+    }
     try {
       await r.server.close();
     } catch (e) {

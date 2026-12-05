@@ -1,7 +1,7 @@
 {
   "name": "@agent-bridge/vscode-extension",
   "displayName": "Agent Bridge",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
   "description": "Drive a coding agent in this workspace from your phone, over your own private network.",
@@ -109,6 +109,60 @@
           "type": "string",
           "default": "",
           "markdownDescription": "Base URL the phone opens instead of the bound address, e.g. `https://my-box.tailnet.ts.net` behind `tailscale serve`. Its host name is allowed automatically."
+        },
+        "agentBridge.tunnel": {
+          "scope": "machine",
+          "type": "string",
+          "enum": [
+            "off",
+            "cloudflare-quick",
+            "ssh"
+          ],
+          "enumDescriptions": [
+            "No tunnel.",
+            "Public https URL from a Cloudflare quick tunnel (needs `cloudflared`, no account). The URL changes on every start, so phones pair again.",
+            "Reverse SSH tunnel to your own server, which serves `agentBridge.sshTunnel.publicUrl` (e.g. with Caddy). Stable URL."
+          ],
+          "default": "off",
+          "markdownDescription": "Reach Agent Bridge from anywhere through a tunnel. The server stays on loopback; anyone on the internet can open the URL and try to pair, so only devices you pair get in. See the README."
+        },
+        "agentBridge.cloudflaredPath": {
+          "scope": "machine",
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Path of `cloudflared` for `agentBridge.tunnel: cloudflare-quick`. Empty: search `PATH`, then the usual install locations."
+        },
+        "agentBridge.sshTunnel": {
+          "scope": "machine",
+          "type": "object",
+          "default": {},
+          "properties": {
+            "destination": {
+              "type": "string",
+              "description": "user@your-server, or a ~/.ssh/config alias. Log in with ssh once first so the host key is known."
+            },
+            "publicUrl": {
+              "type": "string",
+              "description": "The https URL your server's reverse proxy answers on, e.g. https://bridge.example.com."
+            },
+            "remotePort": {
+              "type": "integer",
+              "default": 7420,
+              "description": "Port on the server's loopback the reverse proxy forwards to."
+            },
+            "identityFile": {
+              "type": "string",
+              "description": "Private key to use (optional)."
+            },
+            "sshArgs": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Extra ssh options, e.g. [\"-p\", \"2222\"]."
+            }
+          },
+          "markdownDescription": "Server for `agentBridge.tunnel: ssh`: `{ \"destination\": \"me@vps\", \"publicUrl\": \"https://bridge.example.com\", \"remotePort\": 7420 }`. Key-based login only (no password prompts)."
         },
         "agentBridge.defaultAgent": {
           "type": "string",

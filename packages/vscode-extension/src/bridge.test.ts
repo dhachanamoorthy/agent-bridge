@@ -1,4 +1,5 @@
 import { mkdtemp, readdir, rm } from 'node:fs/promises';
+import { request } from 'node:http';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -7,6 +8,7 @@ import { createFsContextService } from '@agent-bridge/context';
 import {
   createLogger,
   type LogRecord,
+  type RunningServer,
   type ServerOptions,
   startServer,
 } from '@agent-bridge/server';
@@ -237,5 +239,124 @@ describe('Bridge lifecycle', () => {
       'starting',
       'running',
     ]);
+  });
+});
+
+describe('Bridge tunnels (ADR 0011)', () => {
+  const quick = { kind: 'cloudflare-quick' } as const;
+
+  function fakeTunnel(url: Promise<string>) {
+    const calls: { port: number; onUrl(url: string): void }[] = [];
+    let disposed = 0;
+    const startTunnel: BridgeDeps['startTunnel'] = (_cfg, port, hooks) => {
+      calls.push({ port, onUrl: hooks.onUrl });
+      return {
+        url,
+        dispose: async () => {
+          disposed += 1;
+        },
+      };
+    };
+    return { startTunnel, calls, disposed: () => disposed };
+  }
+
+  it('binds loopback, trusts the proxy and links to the tunnel URL', async () => {
+    let seen: ServerOptions | undefined;
+    const fake = fakeTunnel(Promise.resolve('https://a-b.trycloudflare.com'));
+    const { bridge } = setup({
+      settings: { bindAddress: 'auto', tunnel: quick, pairingUrl: 'https://ignored.example' },
+      interfaces: () => ({ utun4: [{ address: '100.64.0.9', family: 'IPv4', internal: false }] }),
+      startTunnel: fake.startTunnel,
+      startServer: (opts) => {
+        seen = opts;
+        return startServer(opts);
+      },
+    });
+    await bridge.start();
+    expect(seen).toMatchObject({ host: '127.0.0.1', trustProxy: true, hostnames: [] });
+    const state = running(bridge);
+    expect(state).toMatchObject({
+      phoneUrl: 'https://a-b.trycloudflare.com',
+      tunnel: 'cloudflare-quick',
+      localOnly: false,
+    });
+    expect(fake.calls[0]?.port).toBe(Number(new URL(state.serverUrl).port));
+    expect(bridge.createPairing().link).toMatch(/^https:\/\/a-b\.trycloudflare\.com\/#pair=/);
+    const status = (host: string) =>
+      new Promise<number | undefined>((resolve, reject) => {
+        const url = new URL(state.serverUrl);
+        request({ host: url.hostname, port: url.port, path: '/', headers: { Host: host } }, (r) => {
+          r.resume();
+          resolve(r.statusCode);
+        })
+          .on('error', reject)
+          .end();
+      });
+    expect(await status('a-b.trycloudflare.com')).not.toBe(421);
+    expect(await status('other.trycloudflare.com')).toBe(421);
+
+    await bridge.stop();
+    expect(fake.disposed()).toBe(1);
+  });
+
+  it('follows a new URL after a tunnel restart', async () => {
+    const fake = fakeTunnel(Promise.resolve('https://one.trycloudflare.com'));
+    const { bridge, records } = setup({
+      settings: { tunnel: quick },
+      startTunnel: fake.startTunnel,
+    });
+    await bridge.start();
+    fake.calls[0]?.onUrl('https://two.trycloudflare.com');
+    expect(running(bridge).phoneUrl).toBe('https://two.trycloudflare.com');
+    expect(records.some((r) => /must pair again/.test(r.msg))).toBe(true);
+  });
+
+  it.each<[string, Over, RegExp]>([
+    [
+      'an invalid ssh tunnel',
+      { settings: { tunnel: { kind: 'invalid', message: 'agentBridge.sshTunnel: nope' } } },
+      /sshTunnel: nope/,
+    ],
+    ['a host without tunnel support', { settings: { tunnel: quick } }, /not available/],
+    [
+      'a non-loopback bind',
+      {
+        settings: { tunnel: quick, bindAddress: '100.64.0.9' },
+        startTunnel: fakeTunnel(Promise.resolve('https://x.trycloudflare.com')).startTunnel,
+      },
+      /needs a loopback bind/,
+    ],
+    [
+      'a missing binary',
+      {
+        settings: { tunnel: quick },
+        startTunnel: () => {
+          throw new BridgeError('`cloudflared` not found.');
+        },
+      },
+      /Could not open the tunnel: `cloudflared` not found/,
+    ],
+  ])('refuses %s', async (_name, over, message) => {
+    const { bridge } = setup(over);
+    await expect(bridge.start()).rejects.toThrow(message);
+    expect(bridge.state.status).toBe('error');
+  });
+
+  it('closes the server when the tunnel never comes up', async () => {
+    const fake = fakeTunnel(Promise.reject(new Error('the ssh tunnel exited (code 255)')));
+    let server: RunningServer | undefined;
+    const { bridge } = setup({
+      settings: { tunnel: quick },
+      startTunnel: fake.startTunnel,
+      startServer: async (opts) => {
+        server = await startServer(opts);
+        return server;
+      },
+    });
+    await expect(bridge.start()).rejects.toThrow(
+      /Could not open the tunnel: the ssh tunnel exited/,
+    );
+    expect(fake.disposed()).toBe(1);
+    await expect(fetch(`${server?.url}/`)).rejects.toThrow();
   });
 });
