@@ -75,16 +75,19 @@
           "markdownDescription": "Server port. Keep it fixed: a phone stays paired only while the address it opened stays the same. `0` picks a free port each start."
         },
         "agentBridge.bindAddress": {
+          "scope": "machine",
           "type": "string",
           "default": "auto",
           "markdownDescription": "Where the server listens. `auto`: the Tailscale address if Tailscale is up, else loopback. `loopback`, `tailscale`, `lan` (plain HTTP on your local network), or an IP address."
         },
         "agentBridge.allowAllInterfaces": {
+          "scope": "machine",
           "type": "boolean",
           "default": false,
           "markdownDescription": "Allow binding a wildcard (`0.0.0.0`) or public address. Anyone who can reach it can try to pair. Off by default."
         },
         "agentBridge.hostnames": {
+          "scope": "machine",
           "type": "array",
           "items": {
             "type": "string"
@@ -93,6 +96,7 @@
           "markdownDescription": "Extra host names the server answers to, such as a Tailscale MagicDNS name. Requests for other names are refused."
         },
         "agentBridge.pairingUrl": {
+          "scope": "machine",
           "type": "string",
           "default": "",
           "markdownDescription": "Base URL the phone opens instead of the bound address, e.g. `https://my-box.tailnet.ts.net` behind `tailscale serve`. Its host name is allowed automatically."

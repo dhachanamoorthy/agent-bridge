@@ -38,6 +38,10 @@ suite, excluded from coverage).
   with `agentBridge.enableMockAgent` (the test fixture turns it on). No agent ⇒ Start shows why.
 - `agentBridge.acpAgents` is `machine` scope (a workspace must not be able to add a command to run);
   each entry loads `dist/adapters/acp.mjs` with its options. Ids `claude-code`/`mock` are reserved.
+- Workers get the server's minimal env; only `inheritEnv` entries (ACP) get the host's whole env, so a
+  user's agent finds its keys. ACP entries also get a 75 s `startTimeoutMs` (first `npx` download).
+- Network settings (`bindAddress`, `allowAllInterfaces`, `hostnames`, `pairingUrl`) and command settings
+  are `machine` scope: a workspace must not open the network or choose what runs (test enforces).
 - Agents never start in an untrusted workspace (`Bridge.start` refuses; manifest declares limited support).
 - Port is fixed by default (7420): the PWA's token is stored per origin, so a new port means re-pairing.
 - `auto` binds Tailscale if present, else loopback — never plain LAN without an explicit `lan`.

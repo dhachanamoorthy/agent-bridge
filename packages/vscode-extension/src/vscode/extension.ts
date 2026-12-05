@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createLogger, type LogLevel, loadChildAdapter } from '@agent-bridge/server';
 import * as vscode from 'vscode';
-import { type AgentEntry, bundledAgents, selectAgents } from '../agents.js';
+import { type AgentEntry, bundledAgents, selectAgents, workerEnv } from '../agents.js';
 import { Bridge, BridgeError, type Pairing } from '../bridge.js';
 import { findClaudeExecutable } from '../claude-cli.js';
 import { readSettings } from '../settings.js';
@@ -62,6 +62,7 @@ export function activate(context: vscode.ExtensionContext): AgentBridgeTestApi {
   });
 
   const logDir = context.storageUri ? join(context.storageUri.fsPath, 'sessions') : undefined;
+  const withEnv = (env: Record<string, string> | undefined) => (env ? { env } : {});
   const bridge = new Bridge({
     settings,
     workspace: workspaceInfo,
@@ -86,8 +87,9 @@ export function activate(context: vscode.ExtensionContext): AgentBridgeTestApi {
         ...(entry.exportName !== undefined ? { exportName: entry.exportName } : {}),
         ...(entry.options !== undefined ? { options: entry.options } : {}),
         workerPath: join(dist, 'worker.mjs'),
-        // Inside VS Code, `process.execPath` is Electron; this makes the worker a plain Node process.
-        ...(process.versions.electron ? { env: { ELECTRON_RUN_AS_NODE: '1' } } : {}),
+        // Inside VS Code, `process.execPath` is Electron; ELECTRON_RUN_AS_NODE makes the worker plain Node.
+        ...withEnv(workerEnv(entry, process.env, Boolean(process.versions.electron))),
+        ...(entry.startTimeoutMs !== undefined ? { startTimeoutMs: entry.startTimeoutMs } : {}),
         log: log.child({ agent: entry.id }),
       }),
     createContext: (roots) => createVscodeContext(roots, log.child({ component: 'context' })),

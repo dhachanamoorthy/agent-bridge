@@ -2,7 +2,7 @@ import { type AcpAdapterOptions, createAcpAdapter } from '@agent-bridge/adapter-
 import { CLAUDE_CODE_ID, createClaudeCodeAdapter } from '@agent-bridge/adapter-claude-code';
 import { createMockAdapter } from '@agent-bridge/adapter-mock';
 import { describe, expect, it } from 'vitest';
-import { type AgentEntry, bundledAgents, selectAgents } from './agents.js';
+import { type AgentEntry, bundledAgents, selectAgents, workerEnv } from './agents.js';
 
 const entry = (id: string): AgentEntry => ({ id, label: id, module: `/x/${id}.mjs` });
 
@@ -31,6 +31,8 @@ describe('bundledAgents', () => {
         label: 'One',
         module: '/ext/dist/adapters/acp.mjs',
         exportName: 'createAcpAdapter',
+        inheritEnv: true,
+        startTimeoutMs: 75_000,
         options: {
           id: 'one',
           displayName: 'One',
@@ -52,6 +54,29 @@ describe('bundledAgents', () => {
     const ids = bundledAgents('/d', { claudeExecutable: 'claude', mock: true }).map((e) => e.id);
     expect(ids).toEqual([CLAUDE_CODE_ID, createMockAdapter().id]);
     expect(createClaudeCodeAdapter().id).toBe(CLAUDE_CODE_ID);
+  });
+});
+
+describe('workerEnv', () => {
+  const host = { PATH: '/bin', GEMINI_API_KEY: 'k', UNSET: undefined };
+
+  it('passes the host environment only to entries that inherit it', () => {
+    expect(workerEnv({}, host, false)).toBeUndefined();
+    expect(workerEnv({}, host, true)).toEqual({ ELECTRON_RUN_AS_NODE: '1' });
+    expect(workerEnv({ inheritEnv: true }, host, false)).toEqual({
+      PATH: '/bin',
+      GEMINI_API_KEY: 'k',
+    });
+    expect(workerEnv({ inheritEnv: true }, host, true)).toEqual({
+      PATH: '/bin',
+      GEMINI_API_KEY: 'k',
+      ELECTRON_RUN_AS_NODE: '1',
+    });
+  });
+
+  it('does not let built-in agents inherit it', () => {
+    const entries = bundledAgents('/d', { claudeExecutable: 'claude', mock: true });
+    expect(entries.every((e) => e.inheritEnv === undefined)).toBe(true);
   });
 });
 

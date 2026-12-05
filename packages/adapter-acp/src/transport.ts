@@ -21,6 +21,18 @@ export interface SpawnOptions {
   env?: Readonly<Record<string, string>>;
 }
 
+/**
+ * The agent's environment: the worker's (the user's own, when the host passes it through) plus the
+ * configured extras, minus `ELECTRON_RUN_AS_NODE`, which only the worker needs inside VS Code.
+ */
+export function agentEnv(
+  base: NodeJS.ProcessEnv,
+  extra: Readonly<Record<string, string>> | undefined,
+): NodeJS.ProcessEnv {
+  const { ELECTRON_RUN_AS_NODE: _electron, ...rest } = base;
+  return { ...rest, ...extra };
+}
+
 /** Last bytes of stderr kept to explain an unexpected exit. */
 const STDERR_TAIL = 2000;
 
@@ -35,7 +47,7 @@ export function spawnConnector(opts: SpawnOptions): Connector {
   return (cwd) => {
     const child = spawn(opts.command, [...opts.args], {
       cwd,
-      env: { ...process.env, ...opts.env },
+      env: agentEnv(process.env, opts.env),
       stdio: ['pipe', 'pipe', 'pipe'],
       windowsHide: true,
     });

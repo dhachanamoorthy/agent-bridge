@@ -29,6 +29,8 @@ export interface ChildAdapterOptions extends AdapterModuleSpec {
   env?: Record<string, string>;
   /** Milliseconds to wait for describe/start/dispose before giving up. Default 15 000. */
   timeoutMs?: number;
+  /** Milliseconds to wait for a session to start; for adapters with a slow handshake. Default `timeoutMs`. */
+  startTimeoutMs?: number;
   log?: Logger;
 }
 
@@ -145,7 +147,9 @@ export async function loadChildAdapter(opts: ChildAdapterOptions): Promise<Agent
       const child = spawnWorker(opts, startOpts.cwd);
       const session = new ChildSession(child, description.capabilities, timeoutMs, opts.log);
       try {
-        const started = waitFor(child, timeoutMs, (m) => (m.t === 'started' ? true : undefined));
+        const started = waitFor(child, opts.startTimeoutMs ?? timeoutMs, (m) =>
+          m.t === 'started' ? true : undefined,
+        );
         send(child, { t: 'start', spec, opts: startOpts });
         await started;
       } catch (e) {

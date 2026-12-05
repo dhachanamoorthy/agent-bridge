@@ -106,4 +106,20 @@ describe('child process isolation', () => {
     await writeFile(file, `export const createAdapter = () => new Promise(() => {});`);
     await expect(loadChildAdapter({ module: file, timeoutMs: 300 })).rejects.toThrow(/timed out/);
   });
+
+  it('gives a slow start its own budget (startTimeoutMs), not the describe timeout', async () => {
+    const file = join(dir, 'slow-start.mjs');
+    await writeFile(
+      file,
+      `export const createAdapter = () => ({ id: 's', displayName: 'S',
+        capabilities: () => ({ interrupt: false, resume: false, permissions: false, attachments: false, diffs: false, modelSwitch: false }),
+        start: () => new Promise((r) => setTimeout(() => r({
+          events: (async function* () {})(), send: async () => {}, dispose: async () => {} }), 600)) });`,
+    );
+    const quick = await loadChildAdapter({ module: file, timeoutMs: 300 });
+    await expect(quick.start({ cwd: dir })).rejects.toThrow(/timed out/);
+    const patient = await loadChildAdapter({ module: file, timeoutMs: 300, startTimeoutMs: 5000 });
+    const session = await patient.start({ cwd: dir });
+    await session.dispose();
+  }, 20_000);
 });

@@ -6,6 +6,31 @@ export interface AgentEntry extends AdapterModuleSpec {
   /** Must equal the adapter's own `id`. */
   id: string;
   label: string;
+  /** The worker gets the extension host's whole environment (user-configured agents need their keys). */
+  inheritEnv?: boolean;
+  /** Start budget for the worker; longer than the default when the agent may download first. */
+  startTimeoutMs?: number;
+}
+
+/** ACP handshake budget is 60 s (first `npx` download); the worker gets a little more. */
+const ACP_START_TIMEOUT_MS = 75_000;
+
+/**
+ * Environment for an agent's worker. Built-in agents get only the server's minimal set; an entry
+ * with `inheritEnv` gets every string variable of the host. Inside VS Code the worker also needs
+ * `ELECTRON_RUN_AS_NODE` (the ACP adapter strips it again before spawning the agent).
+ */
+export function workerEnv(
+  entry: Pick<AgentEntry, 'inheritEnv'>,
+  hostEnv: NodeJS.ProcessEnv,
+  electron: boolean,
+): Record<string, string> | undefined {
+  const env: Record<string, string> = {};
+  if (entry.inheritEnv) {
+    for (const [k, v] of Object.entries(hostEnv)) if (typeof v === 'string') env[k] = v;
+  }
+  if (electron) env.ELECTRON_RUN_AS_NODE = '1';
+  return Object.keys(env).length > 0 ? env : undefined;
 }
 
 export interface BundledAgentsOptions {
@@ -35,6 +60,8 @@ export function bundledAgents(distDir: string, opts: BundledAgentsOptions): Agen
       label: a.name,
       module: `${distDir}/adapters/acp.mjs`,
       exportName: 'createAcpAdapter',
+      inheritEnv: true,
+      startTimeoutMs: ACP_START_TIMEOUT_MS,
       options: {
         id: a.id,
         displayName: a.name,

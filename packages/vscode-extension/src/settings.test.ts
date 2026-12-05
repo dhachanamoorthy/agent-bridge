@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_PORT, normalizeBaseUrl, readAcpAgents, readSettings } from './settings.js';
 
@@ -119,5 +120,26 @@ describe('normalizeBaseUrl', () => {
     [undefined, undefined],
   ])('%j -> %j', (input, expected) => {
     expect(normalizeBaseUrl(input)).toBe(expected);
+  });
+});
+
+describe('contributed settings', () => {
+  const manifest = JSON.parse(
+    readFileSync(new URL('../package.json', import.meta.url), 'utf8'),
+  ) as {
+    contributes: { configuration: { properties: Record<string, { scope?: string }> } };
+  };
+  const props = manifest.contributes.configuration.properties;
+
+  // A workspace's .vscode/settings.json must not open the network or pick a command to run.
+  it.each([
+    'bindAddress',
+    'allowAllInterfaces',
+    'hostnames',
+    'pairingUrl',
+    'claudeCodePath',
+    'acpAgents',
+  ])('agentBridge.%s is machine scoped', (key) => {
+    expect(props[`agentBridge.${key}`]?.scope).toBe('machine');
   });
 });
