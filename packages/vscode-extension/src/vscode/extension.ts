@@ -74,6 +74,7 @@ export function activate(context: vscode.ExtensionContext): AgentBridgeTestApi {
       const all = bundledAgents(dist, {
         ...(claude.ok ? { claudeExecutable: claude.path } : {}),
         mock: s.enableMockAgent,
+        acp: s.acpAgents,
       });
       const picked = selectAgents(all, s.allowedAgents, s.defaultAgent);
       if (picked.length === 0 && !claude.ok) throw new BridgeError(claude.message);
@@ -153,7 +154,11 @@ export function activate(context: vscode.ExtensionContext): AgentBridgeTestApi {
     command('agentBridge.chooseDefaultAgent', async () => {
       const current = settings().defaultAgent;
       // Every agent this build ships, whether or not its CLI is installed yet.
-      const all = bundledAgents(dist, { claudeExecutable: 'claude', mock: true });
+      const all = bundledAgents(dist, {
+        claudeExecutable: 'claude',
+        mock: true,
+        acp: settings().acpAgents,
+      });
       const pick = await vscode.window.showQuickPick(
         all.map((a) => ({
           label: a.label,

@@ -1,3 +1,4 @@
+import { type AcpAdapterOptions, createAcpAdapter } from '@agent-bridge/adapter-acp';
 import { CLAUDE_CODE_ID, createClaudeCodeAdapter } from '@agent-bridge/adapter-claude-code';
 import { createMockAdapter } from '@agent-bridge/adapter-mock';
 import { describe, expect, it } from 'vitest';
@@ -17,6 +18,34 @@ describe('bundledAgents', () => {
       expect.objectContaining({ id: 'mock', module: '/ext/dist/adapters/mock.mjs' }),
     ]);
     expect(bundledAgents('/ext/dist', { mock: false })).toEqual([]);
+  });
+
+  it('offers each configured ACP agent through the generic adapter', () => {
+    const acp = [
+      { id: 'one', name: 'One', command: '/bin/one', args: ['--acp'], env: { K: 'v' } },
+      { id: 'two', name: 'Two', command: 'two', args: [] },
+    ];
+    expect(bundledAgents('/ext/dist', { mock: false, acp })).toEqual([
+      {
+        id: 'one',
+        label: 'One',
+        module: '/ext/dist/adapters/acp.mjs',
+        exportName: 'createAcpAdapter',
+        options: {
+          id: 'one',
+          displayName: 'One',
+          command: '/bin/one',
+          args: ['--acp'],
+          env: { K: 'v' },
+        },
+      },
+      expect.objectContaining({
+        id: 'two',
+        options: { id: 'two', displayName: 'Two', command: 'two', args: [] },
+      }),
+    ]);
+    const options = bundledAgents('/d', { mock: false, acp }).map((e) => e.options);
+    expect(createAcpAdapter(options[0] as AcpAdapterOptions).id).toBe('one');
   });
 
   it("uses each adapter's own id", () => {

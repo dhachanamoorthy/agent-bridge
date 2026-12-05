@@ -11,6 +11,19 @@ Agent Bridge finds `claude` on your `PATH` or in the usual install locations; ot
 `agentBridge.claudeCodePath`. Claude Code runs with your own login, settings and `CLAUDE.md`.
 To try the phone UI without it, enable `agentBridge.enableMockAgent` (a scripted demo agent).
 
+**Other agents (ACP):** any agent that speaks the [Agent Client Protocol](https://agentclientprotocol.com)
+on stdio can be added in your **user** settings (a workspace cannot add one):
+
+```jsonc
+"agentBridge.acpAgents": [
+  { "id": "my-agent", "name": "My Agent", "command": "/path/to/agent", "args": ["--acp"] }
+]
+```
+
+Check the agent's own docs for its ACP command. It runs in the workspace with your environment and
+sign-in; Agent Bridge gives it no file or terminal access of its own, and every permission it asks for
+waits for you on the phone.
+
 ## Use
 
 1. Open a trusted folder and run **Agent Bridge: Start** (or click the status bar item).

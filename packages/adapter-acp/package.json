@@ -1,0 +1,20 @@
+{
+  "name": "@agent-bridge/adapter-acp",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Generic Agent Client Protocol (ACP) adapter: any agent that speaks ACP over stdio.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@agent-bridge/protocol": "workspace:*",
+    "@agentclientprotocol/sdk": "2.12.1"
+  },
+  "devDependencies": {
+    "@agent-bridge/adapter-testkit": "workspace:*"
+  }
+}

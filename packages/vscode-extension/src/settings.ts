@@ -1,5 +1,18 @@
 import type { LogLevel } from '@agent-bridge/server';
 
+/** One `agentBridge.acpAgents` entry: an agent that speaks ACP on stdio (ADR 0009). */
+export interface AcpAgentConfig {
+  id: string;
+  name: string;
+  command: string;
+  args: string[];
+  env?: Record<string, string>;
+}
+
+/** Ids of the agents this extension ships; an ACP entry cannot take them. */
+const RESERVED_IDS: readonly string[] = ['claude-code', 'mock'];
+const AGENT_ID = /^[a-z0-9][a-z0-9._-]{0,63}$/;
+
 /** `agentBridge.*` settings, validated. Contributed in package.json `contributes.configuration`. */
 export interface Settings {
   /** Fixed by default so the phone's origin (and its stored token) survives restarts. */
@@ -23,6 +36,8 @@ export interface Settings {
   claudeCodePath?: string;
   /** Offer the scripted mock agent (demos, tests). */
   enableMockAgent: boolean;
+  /** User-configured ACP agents (machine scope: a workspace cannot add one). */
+  acpAgents: AcpAgentConfig[];
 }
 
 export const DEFAULT_PORT = 7420;
@@ -55,6 +70,33 @@ export function normalizeBaseUrl(value: string | undefined): string | undefined 
   }
 }
 
+function stringRecord(value: unknown): Record<string, string> | undefined {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined;
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(value)) if (typeof v === 'string') out[k] = v;
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
+/** Valid, uniquely named ACP agent entries; anything malformed is dropped. */
+export function readAcpAgents(value: unknown): AcpAgentConfig[] {
+  if (!Array.isArray(value)) return [];
+  const out: AcpAgentConfig[] = [];
+  for (const raw of value) {
+    if (typeof raw !== 'object' || raw === null) continue;
+    const item = raw as Record<string, unknown>;
+    const id = text(item.id);
+    const command = text(item.command);
+    if (!id || !command || !AGENT_ID.test(id) || RESERVED_IDS.includes(id)) continue;
+    if (out.some((a) => a.id === id)) continue;
+    const args = Array.isArray(item.args)
+      ? item.args.filter((a): a is string => typeof a === 'string')
+      : [];
+    const env = stringRecord(item.env);
+    out.push({ id, name: text(item.name) ?? id, command, args, ...(env ? { env } : {}) });
+  }
+  return out;
+}
+
 export function readSettings(get: SettingGetter): Settings {
   const port = get('port');
   const level = get('logLevel');
@@ -70,6 +112,7 @@ export function readSettings(get: SettingGetter): Settings {
     logLevel: LOG_LEVELS.includes(level as LogLevel) ? (level as LogLevel) : 'info',
     autoStart: get('autoStart') === true,
     enableMockAgent: get('enableMockAgent') === true,
+    acpAgents: readAcpAgents(get('acpAgents')),
   };
   const pairingUrl = normalizeBaseUrl(text(get('pairingUrl')));
   if (pairingUrl) settings.pairingUrl = pairingUrl;

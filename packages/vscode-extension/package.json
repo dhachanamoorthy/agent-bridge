@@ -108,13 +108,56 @@
             "type": "string"
           },
           "default": [],
-          "description": "Agents to enable (`claude-code`, `mock`). Empty enables every available agent."
+          "description": "Agents to enable (`claude-code`, `mock`, or an `acpAgents` id). Empty enables every available agent."
         },
         "agentBridge.claudeCodePath": {
           "type": "string",
           "default": "",
           "scope": "machine",
           "markdownDescription": "Path of the Claude Code CLI (`claude`). Empty: search `PATH`, then the usual install locations. Claude Code runs with your own login and settings."
+        },
+        "agentBridge.acpAgents": {
+          "type": "array",
+          "default": [],
+          "scope": "machine",
+          "markdownDescription": "Agents that speak the [Agent Client Protocol](https://agentclientprotocol.com) on stdio. Each runs in your workspace with your environment and asks the phone before acting. Only your user settings can add one.",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "command"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+                "description": "Unique id, e.g. `my-agent`. Not `claude-code` or `mock`."
+              },
+              "name": {
+                "type": "string",
+                "description": "Name shown on the phone."
+              },
+              "command": {
+                "type": "string",
+                "description": "Executable to run (no shell)."
+              },
+              "args": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "default": []
+              },
+              "env": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "description": "Extra environment variables."
+              }
+            }
+          }
         },
         "agentBridge.enableMockAgent": {
           "type": "boolean",
@@ -147,6 +190,7 @@
     "test:vscode": "node scripts/build.mjs --tests && vscode-test"
   },
   "dependencies": {
+    "@agent-bridge/adapter-acp": "workspace:*",
     "@agent-bridge/adapter-claude-code": "workspace:*",
     "@agent-bridge/adapter-mock": "workspace:*",
     "@agent-bridge/context": "workspace:*",

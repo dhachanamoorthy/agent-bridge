@@ -2,7 +2,7 @@
 
 Decisions: Preact + Vite PWA · MVP = mock + Claude Code adapters (ACP post-0.1) · MIT · headless CLI post-0.1.
 Toolchain: pnpm 12, TypeScript 6.0 (TS 7.0 lacks the API dependency-cruiser needs), Biome 2, Vitest 5, zod 4,
-Playwright 1.65. Post-0.1: ACP adapter, headless CLI, generated codemap + check, skills, Open VSX.
+Playwright 1.65. Post-0.1: headless CLI, generated codemap + check, skills, Open VSX.
 
 ## Status
 
@@ -23,13 +23,17 @@ Playwright 1.65. Post-0.1: ACP adapter, headless CLI, generated codemap + check,
 - [x] **Phase 4c — PWA polish.** Split `styles/` (tokens, motion), icons, settings sheet, toasts,
       keyboard shortcuts, connection banner + pull-to-reconnect, `diff` renderer, syntax highlighting
       (highlight.js 11.12, lazy chunk: 22.7 KB gz), restyled pairing webview. 107.7 KB gz total (budget 150).
+- [x] **Phase 8 — ACP adapter.** `adapter-acp` (ADR 0009): `@agentclientprotocol/sdk` 2.12.1 pinned,
+      ACP v1 over stdio, no client fs/terminal, permissions → phone, `session/cancel` interrupt; testkit on
+      an in-process fake agent + real stdio integration test. Extension: `agentBridge.acpAgents`
+      (machine scope), bundled `adapters/acp.mjs` (521 KB). See `packages/adapter-acp/AGENTS.md`.
 - [ ] **0.1 release** — needs the owner: run the live test once, real publisher id + public repo, then
       `pnpm changeset version` and publish the pre-release.
 
 ## Next
 
-Phase 8 — ACP adapter (`packages/adapter-acp`, generic Agent Client Protocol over stdio, passes the
-testkit). 0.1 pre-release still waits on the owner decisions above.
+0.1 pre-release (owner decisions above; it now also ships ACP). Then: try `acpAgents` against one real
+ACP agent and note its command in the README, `diff` events from ACP diffs, headless CLI.
 
 ## Known issues / notes
 
@@ -40,24 +44,18 @@ testkit). 0.1 pre-release still waits on the owner decisions above.
   older server's `unsupported` = alive. Enums (status, end reason, error code) are closed: new value = major.
 - No permission-resolved event: cards close on local answer, turn end or `not_found`; other devices see an
   answer at turn end; after a reload the chosen option is not shown. `main.tsx`/`sw.ts` are E2E-only.
-- E2E: WebKit can deliver a frame after its socket closed (replay resends it; harmless). Preact reuses
-  the Send node as Stop, so a tap mid-transition interrupts (minor; distinct keys would fix).
-- 4b deferrals: no optimistic user bubble (draft kept until
-  `prompt.send` is accepted; the server echoes the prompt); no "resume" in the drawer (needs a resume id);
-  no current-editor/selection or AGENTS.md preselect in the picker (needs host API, Phase 6). SW needs a
-  secure context: plain-http Tailscale/LAN gets no offline shell (Tailscale Serve https does).
-- happy-dom breaks DOMPurify (NodeIterator); `markdown.test.ts` runs in jsdom (dev dep). Server tests and
-  E2E run the TS worker via `tsx`; the extension ships the bundled `worker.mjs`.
-- Pairing: HTTP `POST /api/pair {code, deviceName}` → `{deviceId, token, protocolVersion}`.
-- Phase 6: the server runs in the extension host, not a child process (architecture §9 step 1); agents are
-  still forked per session. Only root `.gitignore`s are read (no nested ones, `!` dropped → over-ignores);
-  `files.exclude` globs with braces filter search but not reads. Not done: active-editor/selection chips
-  (needs a protocol command), max session length, Open VSX. `publisher` `agent-bridge` is a placeholder;
-  no `repository` until a public remote exists.
-- Phase 7: live test not yet run (spends tokens; no `claude` on the dev machine). Subagent output and
-  thinking are not shown; model list is CLI aliases (no `supportedModels()` without a running CLI);
-  Windows accepts only `claude.exe` (npm's `.cmd` shim needs a shell). CI installs the SDK's ~175 MB
-  linux binary as an optional dep (unused by tests).
+- E2E: WebKit may deliver a frame after close (harmless). Send/Stop share a node: a tap mid-switch stops.
+- PWA deferrals: no optimistic user bubble (server echoes the prompt), no drawer "resume" (needs a resume
+  id), no editor/selection preselect (needs host API). Plain-http Tailscale/LAN gets no offline shell.
+- `markdown.test.ts` runs in jsdom (happy-dom breaks DOMPurify). Tests run the TS worker via `tsx`.
+- Phase 6: server runs in the extension host; agents forked per session. Only root `.gitignore`s are read
+  (`!` dropped → over-ignores); brace globs in `files.exclude` filter search, not reads. Not done: max
+  session length, Open VSX. `publisher` is a placeholder; no `repository` until a public remote exists.
+- Phase 7: live test not yet run (no `claude` on the dev machine). Subagents/thinking not shown; models
+  are CLI aliases; Windows needs `claude.exe`. CI installs the SDK's ~175 MB binary (unused by tests).
 - `minimumReleaseAgeExclude` (pnpm-workspace): prune over time. Placeholder packages keep smoke tests.
+- Phase 8: not yet run against a real third-party ACP agent. Not shown: thoughts, plans, modes, usage;
+  edits are text summaries (`diffs: false`). No shell, so Windows `.cmd` shims need their interpreter.
+  `.changeset/*.md` is excluded from Biome (it rewrote the front matter and broke `changeset version`).
 - Deviations from architecture §5–6: adapters emit `AgentEvent`; `respond(requestId, optionId)`;
   `StartOptions` = `{cwd, model?, resumeId?}`; `hello` carries `token`; `response` frame + `ErrorCode`.

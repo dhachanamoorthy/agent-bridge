@@ -2,7 +2,7 @@
 //   out/package.json            manifest (vsce-valid name, no workspace deps: everything is bundled)
 //   out/dist/extension.cjs      extension host entry (vscode external)
 //   out/dist/worker.mjs         agent child-process entry (server/src/child/worker.ts, hard rule 9)
-//   out/dist/adapters/*.mjs     bundled adapters (mock, claude-code), imported by the worker
+//   out/dist/adapters/*.mjs     bundled adapters (mock, claude-code, acp), imported by the worker
 //   out/dist/pwa/               the PWA build, served as static files
 // `--tests` also bundles test/*.test.ts into out-test/ for `vscode-test`.
 // The PWA must be built first (`pnpm --filter @agent-bridge/pwa build`).
@@ -68,6 +68,12 @@ await Promise.all([
     ...common,
     entryPoints: [`${pkgDir}../adapter-claude-code/src/index.ts`],
     outfile: `${out}dist/adapters/claude-code.mjs`,
+    format: 'esm',
+  }),
+  build({
+    ...common,
+    entryPoints: [`${pkgDir}../adapter-acp/src/index.ts`],
+    outfile: `${out}dist/adapters/acp.mjs`,
     format: 'esm',
   }),
 ]);

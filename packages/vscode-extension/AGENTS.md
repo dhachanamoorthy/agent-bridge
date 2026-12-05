@@ -36,6 +36,8 @@ suite, excluded from coverage).
   Inside VS Code the fork sets `ELECTRON_RUN_AS_NODE=1`, or Electron would start an editor.
 - Claude Code is offered only when its CLI is found (the SDK's own binary is not bundled); the mock only
   with `agentBridge.enableMockAgent` (the test fixture turns it on). No agent ⇒ Start shows why.
+- `agentBridge.acpAgents` is `machine` scope (a workspace must not be able to add a command to run);
+  each entry loads `dist/adapters/acp.mjs` with its options. Ids `claude-code`/`mock` are reserved.
 - Agents never start in an untrusted workspace (`Bridge.start` refuses; manifest declares limited support).
 - Port is fixed by default (7420): the PWA's token is stored per origin, so a new port means re-pairing.
 - `auto` binds Tailscale if present, else loopback — never plain LAN without an explicit `lan`.

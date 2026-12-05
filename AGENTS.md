@@ -39,6 +39,7 @@ login. Full design: `docs/architecture.md` (read only when a fact below is missi
 | `adapter-testkit`     | Contract suite all adapters must pass                                         | protocol                      |
 | `adapter-mock`        | Scripted fake agent; backbone of tests                                        | protocol (+ testkit in tests) |
 | `adapter-claude-code` | Claude Agent SDK adapter                                                      | protocol (+ testkit in tests) |
+| `adapter-acp`         | Generic Agent Client Protocol adapter (stdio), user-configured agents         | protocol (+ testkit in tests) |
 | `pwa`                 | Preact + Vite mobile chat client                                              | protocol **only**             |
 | `vscode-extension`    | Thin host: commands, pairing QR, spawns server                                | anything                      |
 

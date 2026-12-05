@@ -1,0 +1,209 @@
+import { describe, expect, it } from 'vitest';
+import { clip, contentText, relativize, Translator } from './translate.js';
+
+const CWD = '/work/demo';
+
+describe('helpers', () => {
+  it('clips long text and says how much was cut', () => {
+    expect(clip('abc', 5)).toBe('abc');
+    expect(clip('abcdefgh', 3)).toBe('abc\n… (5 more chars)');
+  });
+
+  it('relativizes workspace paths and leaves others alone', () => {
+    expect(relativize(`Read ${CWD}/src/a.ts and /etc/hosts`, CWD)).toBe(
+      'Read src/a.ts and /etc/hosts',
+    );
+    expect(relativize(`${CWD}/x`, `${CWD}/`)).toBe('x');
+    expect(relativize('/a/b', '/')).toBe('/a/b');
+    expect(relativize('/a/b', '')).toBe('/a/b');
+  });
+
+  it('renders tool content as text', () => {
+    expect(contentText(undefined, CWD)).toBeUndefined();
+    expect(contentText([], CWD)).toBeUndefined();
+    expect(
+      contentText(
+        [
+          { type: 'content', content: { type: 'text', text: 'out' } },
+          { type: 'content', content: { type: 'resource_link', name: 'n', uri: 'file:///x' } },
+          {
+            type: 'content',
+            content: { type: 'resource_link', name: 'n', title: 'Title', uri: 'file:///x' },
+          },
+          {
+            type: 'content',
+            content: { type: 'resource', resource: { uri: 'file:///r', text: 'res' } },
+          },
+          {
+            type: 'content',
+            content: { type: 'resource', resource: { uri: 'file:///b', blob: 'AA==' } },
+          },
+          { type: 'content', content: { type: 'image', data: 'AA==', mimeType: 'image/png' } },
+          { type: 'diff', path: `${CWD}/a.ts`, oldText: 'x', newText: 'y' },
+          { type: 'diff', path: `${CWD}/new.ts`, newText: 'y' },
+          { type: 'terminal', terminalId: 't1' },
+        ],
+        CWD,
+      ),
+    ).toBe('out\nn\nTitle\nres\nEdited a.ts\nCreated new.ts');
+    expect(contentText([{ type: 'terminal', terminalId: 't1' }], CWD)).toBeUndefined();
+  });
+});
+
+describe('Translator', () => {
+  it('streams agent text into one message until something else happens', () => {
+    const t = new Translator(CWD);
+    const text = (s: string) =>
+      t.translate({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: s } });
+    expect(text('Hel')).toEqual([
+      { type: 'message.delta', data: { messageId: 'm1', role: 'assistant', text: 'Hel' } },
+    ]);
+    expect(text('')).toEqual([]);
+    expect(text('lo')[0]).toMatchObject({ data: { messageId: 'm1', text: 'lo' } });
+    expect(t.closeOpen()).toEqual([{ type: 'message.done', data: { messageId: 'm1' } }]);
+    expect(t.closeOpen()).toEqual([]);
+  });
+
+  it("starts a new message when the agent's message id changes", () => {
+    const t = new Translator(CWD);
+    const say = (text: string, messageId?: string) =>
+      t.translate({
+        sessionUpdate: 'agent_message_chunk',
+        content: { type: 'text', text },
+        ...(messageId ? { messageId } : {}),
+      });
+    say('a', 'x');
+    say('b', 'x');
+    say('c');
+    expect(say('d', 'y')).toEqual([
+      { type: 'message.done', data: { messageId: 'm1' } },
+      { type: 'message.delta', data: { messageId: 'm2', role: 'assistant', text: 'd' } },
+    ]);
+  });
+
+  it('ignores non-text chunks and updates it does not show', () => {
+    const t = new Translator(CWD);
+    expect(
+      t.translate({
+        sessionUpdate: 'agent_message_chunk',
+        content: { type: 'image', data: 'AA==', mimeType: 'image/png' },
+      }),
+    ).toEqual([]);
+    expect(
+      t.translate({ sessionUpdate: 'agent_thought_chunk', content: { type: 'text', text: 'hm' } }),
+    ).toEqual([]);
+    expect(
+      t.translate({ sessionUpdate: 'user_message_chunk', content: { type: 'text', text: 'hi' } }),
+    ).toEqual([]);
+    expect(t.translate({ sessionUpdate: 'plan', entries: [] })).toEqual([]);
+  });
+
+  it('opens a tool call (closing open text first) and closes it on completion', () => {
+    const t = new Translator(CWD);
+    t.translate({
+      sessionUpdate: 'agent_message_chunk',
+      content: { type: 'text', text: 'Let me look' },
+    });
+    expect(
+      t.translate({
+        sessionUpdate: 'tool_call',
+        toolCallId: 'c1',
+        title: `Read ${CWD}/src/a.ts`,
+        kind: 'read',
+        rawInput: { path: `${CWD}/src/a.ts` },
+      }),
+    ).toEqual([
+      { type: 'message.done', data: { messageId: 'm1' } },
+      { type: 'status', data: { state: 'running', detail: 'Read src/a.ts' } },
+      {
+        type: 'tool.call',
+        data: {
+          callId: 'c1',
+          name: 'read',
+          summary: 'Read src/a.ts',
+          input: { path: `${CWD}/src/a.ts` },
+        },
+      },
+    ]);
+    expect(t.describe('c1')).toEqual({ name: 'read', summary: 'Read src/a.ts', kind: 'read' });
+    expect(
+      t.translate({
+        sessionUpdate: 'tool_call_update',
+        toolCallId: 'c1',
+        status: 'in_progress',
+        title: 'Reading',
+      }),
+    ).toEqual([]);
+    expect(t.describe('c1')?.summary).toBe('Reading');
+    expect(
+      t.translate({
+        sessionUpdate: 'tool_call_update',
+        toolCallId: 'c1',
+        status: 'completed',
+        content: [{ type: 'content', content: { type: 'text', text: 'x'.repeat(9000) } }],
+      }),
+    ).toEqual([
+      {
+        type: 'tool.result',
+        data: { callId: 'c1', status: 'ok', output: `${'x'.repeat(8000)}\n… (1000 more chars)` },
+      },
+      { type: 'status', data: { state: 'thinking' } },
+    ]);
+    // Late or unknown updates are ignored.
+    expect(
+      t.translate({ sessionUpdate: 'tool_call_update', toolCallId: 'c1', status: 'failed' }),
+    ).toEqual([]);
+    expect(
+      t.translate({ sessionUpdate: 'tool_call_update', toolCallId: 'zz', status: 'failed' }),
+    ).toEqual([]);
+  });
+
+  it('handles a call announced already finished, failures and raw output', () => {
+    const t = new Translator(CWD);
+    const done = t.translate({
+      sessionUpdate: 'tool_call',
+      toolCallId: 'c1',
+      title: '',
+      status: 'failed',
+      rawOutput: 'boom',
+    });
+    expect(done).toEqual([
+      { type: 'status', data: { state: 'running', detail: 'tool' } },
+      { type: 'tool.call', data: { callId: 'c1', name: 'tool', summary: 'tool' } },
+      { type: 'tool.result', data: { callId: 'c1', status: 'error', output: 'boom' } },
+      { type: 'status', data: { state: 'thinking' } },
+    ]);
+    // A repeated tool_call for a finished id is an update of nothing.
+    expect(t.translate({ sessionUpdate: 'tool_call', toolCallId: 'c1', title: 'again' })).toEqual(
+      [],
+    );
+    t.translate({ sessionUpdate: 'tool_call', toolCallId: 'c2', title: 'T', name: 'Bash' });
+    expect(t.describe('c2')?.name).toBe('Bash');
+    expect(
+      t.translate({
+        sessionUpdate: 'tool_call_update',
+        toolCallId: 'c2',
+        status: 'completed',
+        rawOutput: { a: 1 },
+      }),
+    ).toEqual([
+      { type: 'tool.result', data: { callId: 'c2', status: 'ok' } },
+      { type: 'status', data: { state: 'thinking' } },
+    ]);
+  });
+
+  it('keeps status running while other calls are open, and cancels open calls on close', () => {
+    const t = new Translator(CWD);
+    t.translate({ sessionUpdate: 'tool_call', toolCallId: 'a', title: 'A' });
+    t.translate({ sessionUpdate: 'tool_call', toolCallId: 'b', title: 'B' });
+    expect(
+      t.translate({ sessionUpdate: 'tool_call_update', toolCallId: 'a', status: 'completed' }),
+    ).toEqual([{ type: 'tool.result', data: { callId: 'a', status: 'ok' } }]);
+    t.translate({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'x' } });
+    expect(t.closeOpen()).toEqual([
+      { type: 'message.done', data: { messageId: 'm1' } },
+      { type: 'tool.result', data: { callId: 'b', status: 'cancelled' } },
+    ]);
+    expect(t.describe('b')).toBeUndefined();
+  });
+});

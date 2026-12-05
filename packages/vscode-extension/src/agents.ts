@@ -1,4 +1,5 @@
 import type { AdapterModuleSpec } from '@agent-bridge/server';
+import type { AcpAgentConfig } from './settings.js';
 
 /** An adapter the extension ships, loaded into a child process per session (hard rule 9). */
 export interface AgentEntry extends AdapterModuleSpec {
@@ -12,6 +13,8 @@ export interface BundledAgentsOptions {
   claudeExecutable?: string;
   /** Offer the scripted mock agent (`agentBridge.enableMockAgent`). */
   mock: boolean;
+  /** User-configured ACP agents (`agentBridge.acpAgents`), each run by the generic ACP adapter. */
+  acp?: readonly AcpAgentConfig[];
 }
 
 /** Adapters bundled in `dist/adapters/` (see scripts/build.mjs) that can run on this machine. */
@@ -24,6 +27,21 @@ export function bundledAgents(distDir: string, opts: BundledAgentsOptions): Agen
       module: `${distDir}/adapters/claude-code.mjs`,
       exportName: 'createClaudeCodeAdapter',
       options: { executable: opts.claudeExecutable },
+    });
+  }
+  for (const a of opts.acp ?? []) {
+    entries.push({
+      id: a.id,
+      label: a.name,
+      module: `${distDir}/adapters/acp.mjs`,
+      exportName: 'createAcpAdapter',
+      options: {
+        id: a.id,
+        displayName: a.name,
+        command: a.command,
+        args: a.args,
+        ...(a.env ? { env: a.env } : {}),
+      },
     });
   }
   if (opts.mock) {

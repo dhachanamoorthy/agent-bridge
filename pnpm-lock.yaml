@@ -231,6 +231,19 @@ importers:
         specifier: 1.65.1
         version: 1.65.1
 
+  packages/adapter-acp:
+    dependencies:
+      '@agent-bridge/protocol':
+        specifier: workspace:*
+        version: link:../protocol
+      '@agentclientprotocol/sdk':
+        specifier: 2.12.1
+        version: 2.12.1(zod@4.6.7)
+    devDependencies:
+      '@agent-bridge/adapter-testkit':
+        specifier: workspace:*
+        version: link:../adapter-testkit
+
   packages/adapter-claude-code:
     dependencies:
       '@agent-bridge/protocol':
@@ -334,6 +347,9 @@ importers:
 
   packages/vscode-extension:
     dependencies:
+      '@agent-bridge/adapter-acp':
+        specifier: workspace:*
+        version: link:../adapter-acp
       '@agent-bridge/adapter-claude-code':
         specifier: workspace:*
         version: link:../adapter-claude-code
@@ -382,6 +398,15 @@ importers:
         version: 8.23.1
 
 packages:
+
+  '@agentclientprotocol/sdk@2.12.1':
+    resolution: {integrity: sha512-STHv/LxeTJaJyZkEsz0HxMxNY3Vmqflh4IZiJcmn/1XdzVRtV8Mte5AKbyNycK4eNav8/B20ThkzVxi2E8jmEg==}
+    peerDependencies:
+      '@modelcontextprotocol/server': ^2.4.0
+      zod: ^3.25.76 || ^4.0.0
+    peerDependenciesMeta:
+      '@modelcontextprotocol/server':
+        optional: true
 
   '@anthropic-ai/claude-agent-sdk-darwin-arm64@0.3.332':
     resolution: {integrity: sha512-EFqYJyg1zpgQM3NxfOsOLCi2ktm8uYwgSR1DP9D6Z/InlQ0KSBbWAXL/s11itvLTAj6Pn15VeFtNJS7Ehw4xpg==}
@@ -3558,6 +3583,10 @@ packages:
     resolution: {integrity: sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg==}
 
 snapshots:
+
+  '@agentclientprotocol/sdk@2.12.1(zod@4.6.7)':
+    dependencies:
+      zod: 4.6.7
 
   '@anthropic-ai/claude-agent-sdk-darwin-arm64@0.3.332':
     optional: true

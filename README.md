@@ -14,6 +14,7 @@ vendor login, any agent via adapters. **Status: 0.1 pre-release** (see `docs/PRO
    asks on the phone first; shell commands are never auto-approved by Agent Bridge.
 
 No Claude Code yet? Set `agentBridge.enableMockAgent` to try the phone UI with a scripted agent.
+Other agents that speak ACP can be added with `agentBridge.acpAgents` (see the extension README).
 
 ## Develop
 

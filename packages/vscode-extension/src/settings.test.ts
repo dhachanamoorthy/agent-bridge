@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_PORT, normalizeBaseUrl, readSettings } from './settings.js';
+import { DEFAULT_PORT, normalizeBaseUrl, readAcpAgents, readSettings } from './settings.js';
 
 const from = (values: Record<string, unknown>) => readSettings((key) => values[key]);
 
@@ -14,6 +14,7 @@ describe('readSettings', () => {
       logLevel: 'info',
       autoStart: false,
       enableMockAgent: false,
+      acpAgents: [],
     });
   });
 
@@ -44,6 +45,7 @@ describe('readSettings', () => {
       autoStart: true,
       claudeCodePath: '/opt/claude',
       enableMockAgent: true,
+      acpAgents: [],
     });
   });
 
@@ -62,6 +64,45 @@ describe('readSettings', () => {
     expect(s.allowAllInterfaces).toBe(false);
     expect(s.defaultAgent).toBeUndefined();
     expect(s.hostnames).toEqual([]);
+  });
+});
+
+describe('readAcpAgents', () => {
+  it('keeps valid entries and drops malformed, reserved or duplicate ids', () => {
+    expect(readAcpAgents(undefined)).toEqual([]);
+    expect(readAcpAgents({ id: 'x' })).toEqual([]);
+    expect(
+      readAcpAgents([
+        {
+          id: 'my-agent',
+          name: ' My Agent ',
+          command: ' /bin/agent ',
+          args: ['--acp', 3],
+          env: { A: '1', B: 2 },
+        },
+        { id: 'plain', command: 'plain' },
+        { id: 'my-agent', command: 'dup' },
+        { id: 'claude-code', command: 'x' },
+        { id: 'mock', command: 'x' },
+        { id: 'Bad Id', command: 'x' },
+        { id: 'no-command' },
+        { id: 'empty-env', command: 'x', env: { A: 1 } },
+        { id: 'array-env', command: 'x', env: ['A'] },
+        null,
+        'x',
+      ]),
+    ).toEqual([
+      { id: 'my-agent', name: 'My Agent', command: '/bin/agent', args: ['--acp'], env: { A: '1' } },
+      { id: 'plain', name: 'plain', command: 'plain', args: [] },
+      { id: 'empty-env', name: 'empty-env', command: 'x', args: [] },
+      { id: 'array-env', name: 'array-env', command: 'x', args: [] },
+    ]);
+  });
+
+  it('is read as part of the settings', () => {
+    expect(from({ acpAgents: [{ id: 'a', command: 'b' }] }).acpAgents).toEqual([
+      { id: 'a', name: 'a', command: 'b', args: [] },
+    ]);
   });
 });
 
