@@ -8,7 +8,9 @@ No relay, no account.
 
 [Claude Code](https://code.claude.com/docs) installed and signed in (run `claude` once in a terminal).
 Agent Bridge finds `claude` on your `PATH` or in the usual install locations; otherwise set
-`agentBridge.claudeCodePath`. Claude Code runs with your own login, settings and `CLAUDE.md`.
+`agentBridge.claudeCodePath`. Claude Code runs with your own login and user settings, plus the workspace's `CLAUDE.md`. A repository's
+own `.claude/settings.json` (its allow rules, hooks and MCP servers) is not loaded, so a cloned repo
+cannot pre-approve commands.
 To try the phone UI without it, enable `agentBridge.enableMockAgent` (a scripted demo agent).
 
 **Other agents (ACP):** any agent that speaks the [Agent Client Protocol](https://agentclientprotocol.com)
@@ -48,5 +50,5 @@ Keep `agentBridge.port` fixed: a phone stays paired with the exact address it op
 
 Agents never start in an untrusted workspace. Pairing codes are single-use and expire in five minutes;
 device tokens are stored hashed in VS Code's SecretStorage and can be revoked at any time. Claude Code
-runs in its manual permission mode: anything your own Claude Code settings do not already allow is asked
+runs in its manual permission mode: anything your own (user-level) Claude Code settings do not already allow is asked
 on the phone, and Agent Bridge never auto-approves shell commands.

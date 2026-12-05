@@ -7,6 +7,7 @@ import type {
   StartOptions,
 } from '@agent-bridge/protocol';
 import { query as sdkQuery } from '@anthropic-ai/claude-agent-sdk';
+import { projectInstructions } from './instructions.js';
 import { ClaudeCodeSession, type QueryFn } from './session.js';
 
 export interface ClaudeCodeAdapterOptions {
@@ -52,9 +53,10 @@ export function createClaudeCodeAdapter(opts: ClaudeCodeAdapterOptions = {}): Ag
     displayName: DISPLAY_NAME,
     capabilities: () => ({ ...CAPABILITIES }),
     listModels: () => Promise.resolve(MODELS.map((m) => ({ ...m }))),
-    start(start: StartOptions): Promise<AgentSession> {
+    async start(start: StartOptions): Promise<AgentSession> {
       const model = start.model && start.model !== 'default' ? start.model : undefined;
-      const session = new ClaudeCodeSession({
+      const append = await projectInstructions(start.cwd);
+      return new ClaudeCodeSession({
         cwd: start.cwd,
         query,
         started: {
@@ -69,12 +71,16 @@ export function createClaudeCodeAdapter(opts: ClaudeCodeAdapterOptions = {}): Ag
           // Manual approvals through canUseTool; never the auto classifier or bypass (hard rule 7).
           permissionMode: 'default',
           includePartialMessages: true,
-          systemPrompt: { type: 'preset', preset: 'claude_code' },
-          // User, project and local settings + CLAUDE.md, as in the terminal.
-          settingSources: ['user', 'project', 'local'],
+          systemPrompt: {
+            type: 'preset',
+            preset: 'claude_code',
+            ...(append ? { append } : {}),
+          },
+          // Only the user's own settings (ADR 0010): a repository's .claude/settings*.json could
+          // pre-approve shell commands, add hooks or MCP servers. Its CLAUDE.md is appended above.
+          settingSources: ['user'],
         },
       });
-      return Promise.resolve(session);
     },
   };
 }

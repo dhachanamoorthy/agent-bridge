@@ -9,6 +9,7 @@ streaming-input mode; a turn is one `send` until the SDK's `result` message. SDK
 | `src/adapter.ts`             | Capabilities, model aliases, SDK `Options` (see ADR 0008)                 |
 | `src/session.ts`             | `ClaudeCodeSession`: input queue, turn lifecycle, `canUseTool` ⇄ respond  |
 | `src/translate.ts`           | `Translator`: SDK messages → protocol events, tracks open text/tool calls |
+| `src/instructions.ts`        | Workspace CLAUDE.md text appended to the system prompt (ADR 0010)         |
 | `src/describe.ts`            | Tool summaries, permission actions/details, clipping (pure)               |
 | `src/fake-query.test-helper` | Scripted fake `query()` emitting real SDK message shapes (fixture tests)  |
 
@@ -27,7 +28,9 @@ streaming-input mode; a turn is one `send` until the SDK's `result` message. SDK
 ## Rules
 
 - `permissionMode: 'default'` always: never `bypassPermissions`, `acceptEdits` or `auto` (hard rule 7).
-  The user's own Claude Code allow rules (settings files) still apply, as they do in the terminal.
+  `settingSources: ['user']` only (ADR 0010): the user's own allow rules apply; a repo's
+  `.claude/settings*.json` (allow rules, hooks, MCP) never loads. `instructions.ts` appends the root
+  `CLAUDE.md`, `.claude/CLAUDE.md`, `CLAUDE.local.md` to the system prompt (no `@` imports).
 - Bundled (in the .vsix) the SDK cannot find its per-platform binary: the extension passes `executable`.
 - `resume: false` until a resume id reaches the client; `modelSwitch: false` (model fixed per session).
 

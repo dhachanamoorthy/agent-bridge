@@ -51,6 +51,7 @@ ACP agent and note its command in the README, `diff` events from ACP diffs, head
 - Phase 6: server runs in the extension host; agents forked per session. Only root `.gitignore`s are read
   (`!` dropped → over-ignores); brace globs in `files.exclude` filter search, not reads. Not done: max
   session length, Open VSX. `publisher` is a placeholder; no `repository` until a public remote exists.
+- ADR 0010: Claude Code loads only user settings; root CLAUDE.md files are appended to the system prompt.
 - Phase 7: live test not yet run (no `claude` on the dev machine). Subagents/thinking not shown; models
   are CLI aliases; Windows needs `claude.exe`. CI installs the SDK's ~175 MB binary (unused by tests).
 - `minimumReleaseAgeExclude` (pnpm-workspace): prune over time. Placeholder packages keep smoke tests.

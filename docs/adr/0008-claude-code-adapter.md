@@ -1,6 +1,6 @@
 # 0008. Claude Code runs through the user's own CLI, with manual approvals
 
-Status: Accepted · 2026-12-02
+Status: Accepted · 2026-12-02 · Settings sources amended by 0010
 
 ## Decision
 

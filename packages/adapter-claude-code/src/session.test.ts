@@ -61,7 +61,10 @@ describe('createClaudeCodeAdapter', () => {
       permissionMode: 'default',
       includePartialMessages: true,
       systemPrompt: { type: 'preset', preset: 'claude_code' },
+      // Never the project's settings: a repo could pre-approve shell commands (ADR 0010).
+      settingSources: ['user'],
     });
+    expect(log.options[0]?.systemPrompt).not.toHaveProperty('append');
     expect(log.options[0]?.allowDangerouslySkipPermissions).toBeUndefined();
     expect(typeof log.options[0]?.canUseTool).toBe('function');
     await rec.waitFor(() => true);
