@@ -9,7 +9,8 @@ vendor login, any agent via adapters. **Status: 0.1 pre-release** (see `docs/PRO
 2. Install the extension (`pnpm package:vsix`, then **Extensions: Install from VSIX…** with
    `packages/vscode-extension/agent-bridge.vsix`).
 3. Open a trusted folder, run **Agent Bridge: Start**, and scan the QR code with your phone. For your
-   phone to reach the machine, use Tailscale (recommended) — see the extension README.
+   phone to reach the machine, use Tailscale (recommended). Full setup guide, settings and troubleshooting:
+   [packages/vscode-extension/README.md](packages/vscode-extension/README.md).
 4. Chat. Every tool Claude Code wants to use without a matching allow rule in your user-level Claude Code settings
    asks on the phone first; shell commands are never auto-approved by Agent Bridge.
 
