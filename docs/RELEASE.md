@@ -10,16 +10,16 @@ need your accounts or your Claude Code login; the rest can be done by anyone.
       (`AB_CLAUDE_PATH=/path/to/claude` to pick a specific CLI). Note the result in `docs/PROGRESS.md`.
 - [ ] **Marketplace publisher**: create it at https://marketplace.visualstudio.com/manage and an Azure
       DevOps personal access token with the _Marketplace → Manage_ scope (kept by you, never committed).
-- [ ] **Public repository**: create it and push the branch that has the release work
+- [x] **Public repository**: create it and push the branch that has the release work
       (`git remote add origin <url>`, `git push -u origin HEAD`), then merge it into `main`.
 
 ## 2. Manifest (`packages/vscode-extension/package.json`)
 
 - [ ] `"publisher"`: replace the placeholder `agent-bridge` with your publisher id. The extension id
       becomes `<publisher>.agent-bridge` (`scripts/build.mjs` renames the package to `agent-bridge`).
-- [ ] Add `"repository": { "type": "git", "url": "<public repo url>" }` (plus `"homepage"` and
+- [x] Add `"repository": { "type": "git", "url": "<public repo url>" }` (plus `"homepage"` and
       `"bugs"` if you want them on the Marketplace page).
-- [ ] `packages/vscode-extension/scripts/package.mjs`: drop `--allow-missing-repository` from the
+- [x] `packages/vscode-extension/scripts/package.mjs`: drop `--allow-missing-repository` from the
       `vsce package` arguments, and its comment about the missing repository field.
 - [ ] Update `packages/vscode-extension/AGENTS.md` and `docs/PROGRESS.md`, which still call the
       publisher a placeholder.

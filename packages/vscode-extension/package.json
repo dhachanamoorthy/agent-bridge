@@ -7,6 +7,15 @@
   "description": "Drive a coding agent in this workspace from your phone, over your own private network.",
   "license": "MIT",
   "publisher": "agent-bridge",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/dhachanamoorthy/agent-bridge.git",
+    "directory": "packages/vscode-extension"
+  },
+  "homepage": "https://github.com/dhachanamoorthy/agent-bridge#readme",
+  "bugs": {
+    "url": "https://github.com/dhachanamoorthy/agent-bridge/issues"
+  },
   "engines": {
     "vscode": "^1.146.0"
   },

@@ -48,7 +48,7 @@ Playwright 1.65. Post-0.1: headless CLI, generated codemap + check, skills, Open
 - `markdown.test.ts` runs in jsdom (happy-dom breaks DOMPurify). Tests run the TS worker via `tsx`.
 - Phase 6: server runs in the extension host; agents forked per session. Only root `.gitignore`s are read
   (`!` dropped → over-ignores); brace globs in `files.exclude` filter search, not reads. Not done: max
-  session length, Open VSX. `publisher` is a placeholder and `repository` is missing (see RELEASE.md).
+  session length, Open VSX. `publisher` is still a placeholder (see RELEASE.md).
 - Phase 7: live test not yet run (no `claude` here). Only user settings + root CLAUDE.md text (ADR 0010).
   Subagents/thinking not shown; models are CLI aliases; Windows needs `claude.exe`.
 - `minimumReleaseAgeExclude` (pnpm-workspace): prune over time. Placeholder packages keep smoke tests.
