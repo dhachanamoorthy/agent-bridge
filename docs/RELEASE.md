@@ -50,7 +50,12 @@ need your accounts or your Claude Code login; the rest can be done by anyone.
       for the token; never put it in a file or the repo).
 - [ ] Publish the tested file (it already carries the pre-release flag):
       `pnpm --filter @agent-bridge/vscode-extension exec vsce publish --packagePath agent-bridge.vsix`
-- [ ] Commit the version bump and changelog, tag `v0.1.0`, push the tag.
+- [ ] Commit the version bump and changelog, tag `v0.1.0`, push the tag
+      (`git tag v0.1.0 && git push origin v0.1.0`). The **Release** workflow
+      (`.github/workflows/release.yml`) checks that the tag matches the extension version, runs
+      `pnpm check` and the VS Code tests, builds the `.vsix` (pre-release for odd minor versions), and
+      publishes a GitHub Release with the `.vsix`, its `.sha256` file and the changelog section as
+      notes. Check it at https://github.com/dhachanamoorthy/agent-bridge/releases.
 - [ ] Mark the 0.1 release done in `docs/PROGRESS.md`.
 
 Open VSX is not part of 0.1 (post-0.1 in `docs/PROGRESS.md`).

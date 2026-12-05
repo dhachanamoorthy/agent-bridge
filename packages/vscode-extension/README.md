@@ -27,9 +27,12 @@ No relay, no account.
 
 **From a `.vsix` file** (0.1 pre-release):
 
-1. In VS Code, open the Command Palette (`Cmd+Shift+P` / `Ctrl+Shift+P`).
-2. Run **Extensions: Install from VSIX…** and pick `agent-bridge.vsix`.
-3. Reload if VS Code asks. An **Agent Bridge** item appears in the status bar.
+1. Download `agent-bridge-<version>.vsix` from the repository's
+   [Releases page](https://github.com/dhachanamoorthy/agent-bridge/releases).
+   Each release also has a `.sha256` file to check the download (`sha256sum -c` or `shasum -a 256 -c`).
+2. In VS Code, open the Command Palette (`Cmd+Shift+P` / `Ctrl+Shift+P`).
+3. Run **Extensions: Install from VSIX…** and pick the downloaded file.
+4. Reload if VS Code asks. An **Agent Bridge** item appears in the status bar.
 
 **Build the `.vsix` yourself** (from a clone of the repository; needs Node 22+ and pnpm 10+):
 
