@@ -1,4 +1,5 @@
 import type { LogLevel } from '@agent-bridge/server';
+import type { TunnelSettings } from './tunnel.js';
 
 /** One `agentBridge.acpAgents` entry: an agent that speaks ACP on stdio (ADR 0009). */
 export interface AcpAgentConfig {
@@ -38,6 +39,11 @@ export interface Settings {
   enableMockAgent: boolean;
   /** User-configured ACP agents (machine scope: a workspace cannot add one). */
   acpAgents: AcpAgentConfig[];
+  /**
+   * Opt-in public access through a tunnel (ADR 0011); undefined = off. `invalid` carries a message
+   * shown when the bridge starts.
+   */
+  tunnel?: TunnelSettings | { kind: 'invalid'; message: string };
 }
 
 export const DEFAULT_PORT = 7420;
@@ -97,6 +103,52 @@ export function readAcpAgents(value: unknown): AcpAgentConfig[] {
   return out;
 }
 
+/** `agentBridge.tunnel` with its companion settings, validated. */
+export function readTunnel(
+  get: SettingGetter,
+): TunnelSettings | { kind: 'invalid'; message: string } | undefined {
+  const mode = text(get('tunnel')) ?? 'off';
+  if (mode === 'off') return undefined;
+  if (mode === 'cloudflare-quick') {
+    const cloudflaredPath = text(get('cloudflaredPath'));
+    return { kind: 'cloudflare-quick', ...(cloudflaredPath ? { cloudflaredPath } : {}) };
+  }
+  if (mode !== 'ssh') {
+    return { kind: 'invalid', message: `agentBridge.tunnel: unknown mode "${mode}".` };
+  }
+  const raw = get('sshTunnel');
+  const item = typeof raw === 'object' && raw !== null ? (raw as Record<string, unknown>) : {};
+  const destination = text(item.destination);
+  const publicUrl = normalizeBaseUrl(text(item.publicUrl));
+  const remotePort = item.remotePort ?? DEFAULT_PORT;
+  const invalid = (why: string) => ({
+    kind: 'invalid' as const,
+    message: `agentBridge.sshTunnel: ${why}`,
+  });
+  if (!destination || destination.startsWith('-')) {
+    return invalid('set "destination" to user@your-server.');
+  }
+  if (!publicUrl?.startsWith('https://')) {
+    return invalid('set "publicUrl" to the https URL your server answers on.');
+  }
+  if (
+    !Number.isInteger(remotePort) ||
+    (remotePort as number) < 1 ||
+    (remotePort as number) > 65535
+  ) {
+    return invalid('"remotePort" must be a port number (1-65535).');
+  }
+  const identityFile = text(item.identityFile);
+  return {
+    kind: 'ssh',
+    destination,
+    publicUrl,
+    remotePort: remotePort as number,
+    ...(identityFile ? { identityFile } : {}),
+    sshArgs: strings(item.sshArgs),
+  };
+}
+
 export function readSettings(get: SettingGetter): Settings {
   const port = get('port');
   const level = get('logLevel');
@@ -120,6 +172,8 @@ export function readSettings(get: SettingGetter): Settings {
   if (defaultAgent) settings.defaultAgent = defaultAgent;
   const claudeCodePath = text(get('claudeCodePath'));
   if (claudeCodePath) settings.claudeCodePath = claudeCodePath;
+  const tunnel = readTunnel(get);
+  if (tunnel) settings.tunnel = tunnel;
   return settings;
 }
 

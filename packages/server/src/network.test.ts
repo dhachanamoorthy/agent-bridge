@@ -3,6 +3,7 @@ import {
   allowedHostnames,
   assertBindable,
   classifyAddress,
+  clientAddress,
   hostnameOf,
   isAllowedHost,
   isAllowedOrigin,
@@ -94,5 +95,48 @@ describe('host and origin checks', () => {
     ['http://127.0.0.1:4000', 'bad host', false, 'malformed Host'],
   ])('Origin %j / Host %j -> %s (%s)', (origin, host, ok, _why) => {
     expect(isAllowedOrigin(origin, host, hosts, ['http://localhost:5173'])).toBe(ok);
+  });
+});
+
+describe('clientAddress', () => {
+  const req = (peer: string | undefined, headers: Record<string, string | string[]> = {}) => ({
+    socket: { remoteAddress: peer },
+    headers,
+  });
+
+  it('uses the socket address unless a proxy is trusted', () => {
+    expect(clientAddress(req('127.0.0.1', { 'x-forwarded-for': '1.2.3.4' }), false)).toBe(
+      '127.0.0.1',
+    );
+    expect(clientAddress(req(undefined), false)).toBe('unknown');
+  });
+
+  it('ignores forwarding headers from non-loopback peers', () => {
+    expect(clientAddress(req('100.64.0.5', { 'x-forwarded-for': '1.2.3.4' }), true)).toBe(
+      '100.64.0.5',
+    );
+  });
+
+  it('prefers CF-Connecting-IP, then the rightmost X-Forwarded-For entry', () => {
+    expect(
+      clientAddress(
+        req('127.0.0.1', { 'cf-connecting-ip': '9.9.9.9', 'x-forwarded-for': '1.1.1.1' }),
+        true,
+      ),
+    ).toBe('9.9.9.9');
+    expect(clientAddress(req('::1', { 'x-forwarded-for': 'spoofed, 2.2.2.2 ' }), true)).toBe(
+      '2.2.2.2',
+    );
+    expect(clientAddress(req('127.0.0.1', { 'x-forwarded-for': ['a', '3.3.3.3'] }), true)).toBe(
+      '3.3.3.3',
+    );
+  });
+
+  it('falls back to the peer when headers are missing or not addresses', () => {
+    expect(clientAddress(req('127.0.0.1'), true)).toBe('127.0.0.1');
+    expect(clientAddress(req('127.0.0.1', { 'x-forwarded-for': 'garbage' }), true)).toBe(
+      '127.0.0.1',
+    );
+    expect(clientAddress(req('127.0.0.1', { 'cf-connecting-ip': 'nope' }), true)).toBe('127.0.0.1');
   });
 });

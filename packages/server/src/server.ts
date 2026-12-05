@@ -7,7 +7,13 @@ import { type WebSocket, WebSocketServer } from 'ws';
 import type { DeviceRegistry } from './auth.js';
 import { CloseCode, Connection } from './connection.js';
 import { type Logger, silentLogger } from './logger.js';
-import { allowedHostnames, assertBindable, isAllowedHost, isAllowedOrigin } from './network.js';
+import {
+  allowedHostnames,
+  assertBindable,
+  clientAddress,
+  isAllowedHost,
+  isAllowedOrigin,
+} from './network.js';
 import { FailureRateLimiter, type RateLimiterOptions } from './rate-limit.js';
 import type { SessionManager } from './sessions.js';
 import { securityHeaders, sendText, serveStatic } from './static.js';
@@ -36,6 +42,11 @@ export interface ServerOptions {
   heartbeatMs?: number;
   /** Largest accepted WebSocket frame. Default 1 MiB. */
   maxPayloadBytes?: number;
+  /**
+   * Behind a local tunnel/reverse proxy: take the client address for rate limiting from the proxy's
+   * headers on loopback connections. Only enable it when the server is bound to loopback.
+   */
+  trustProxy?: boolean;
 }
 
 export interface RunningServer {
@@ -43,6 +54,8 @@ export interface RunningServer {
   port: number;
   /** Base URL, e.g. `http://127.0.0.1:4321`. */
   url: string;
+  /** Also answer to this host name from now on, e.g. a tunnel URL learned after start. */
+  allowHostname(name: string): void;
   close(): Promise<void>;
 }
 
@@ -56,6 +69,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
   const hosts = allowedHostnames(host, opts.hostnames);
   const limiter = new FailureRateLimiter(opts.rateLimit);
   const helloTimeoutMs = opts.helloTimeoutMs ?? 10_000;
+  const trustProxy = opts.trustProxy ?? false;
   const connections = new Map<WebSocket, { conn: Connection; alive: boolean }>();
 
   const http = createServer((req, res) => {
@@ -95,7 +109,7 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
 
   /** POST {code, deviceName} -> {deviceId, token, protocolVersion}. Unauthenticated but code-gated. */
   async function handlePair(req: IncomingMessage, res: ServerResponse): Promise<void> {
-    const remote = req.socket.remoteAddress ?? 'unknown';
+    const remote = clientAddress(req, trustProxy);
     if (req.method !== 'POST') {
       res.setHeader('Allow', 'POST');
       sendText(res, 405, 'Method not allowed');
@@ -151,14 +165,14 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
       return reject(403, 'Forbidden');
     }
     if (path !== '/ws') return reject(404, 'Not Found');
-    if (limiter.isBlocked(req.socket.remoteAddress ?? 'unknown')) {
+    if (limiter.isBlocked(clientAddress(req, trustProxy))) {
       return reject(429, 'Too Many Requests');
     }
     wss.handleUpgrade(req, socket, head, (ws) => accept(ws, req));
   });
 
   function accept(ws: WebSocket, req: IncomingMessage): void {
-    const remote = req.socket.remoteAddress ?? 'unknown';
+    const remote = clientAddress(req, trustProxy);
     const conn = new Connection({
       devices: opts.devices,
       limiter,
@@ -226,6 +240,9 @@ export async function startServer(opts: ServerOptions): Promise<RunningServer> {
     host,
     port,
     url: `http://${urlHost}:${port}`,
+    allowHostname(name) {
+      for (const h of allowedHostnames(host, [name])) hosts.add(h);
+    },
     async close() {
       clearInterval(heartbeat);
       stopRevokeWatch();

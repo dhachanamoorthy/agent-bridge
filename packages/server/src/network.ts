@@ -104,3 +104,34 @@ export function isAllowedOrigin(
   }
   return isAllowedHost(hostHeader, allowedHosts);
 }
+
+/** The minimal request shape `clientAddress` needs. */
+export interface ClientRequestInfo {
+  socket: { remoteAddress?: string | undefined };
+  headers: Record<string, string | string[] | undefined>;
+}
+
+function firstHeader(value: string | string[] | undefined): string | undefined {
+  return Array.isArray(value) ? value[value.length - 1] : value;
+}
+
+/**
+ * The address failures are counted against. Behind a tunnel (`trustProxy`) every request reaches the
+ * server from loopback, so the proxy's view of the client is used instead: `CF-Connecting-IP`
+ * (cloudflared), else the rightmost `X-Forwarded-For` entry, the only one the proxy itself appended.
+ * Headers are ignored from non-loopback peers, which could forge them.
+ */
+export function clientAddress(req: ClientRequestInfo, trustProxy: boolean): string {
+  const peer = req.socket.remoteAddress ?? 'unknown';
+  if (!trustProxy || classifyAddress(peer) !== 'loopback') return peer;
+  const cf = firstHeader(req.headers['cf-connecting-ip'])?.trim();
+  if (cf && classifyAddress(cf) !== 'invalid') return cf;
+  const xff = firstHeader(req.headers['x-forwarded-for']);
+  const last = xff
+    ?.split(',')
+    .map((s) => s.trim())
+    .filter((s) => s !== '')
+    .pop();
+  if (last && classifyAddress(last) !== 'invalid') return last;
+  return peer;
+}

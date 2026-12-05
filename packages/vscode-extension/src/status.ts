@@ -32,11 +32,12 @@ export function statusModel(state: BridgeState): StatusModel {
     case 'running': {
       const agents = state.agents.map((a) => a.displayName).join(', ');
       return {
-        text: `$(broadcast) ${plural(state.devices.length, 'device')}`,
+        text: `$(${state.tunnel ? 'globe' : 'broadcast'}) ${plural(state.devices.length, 'device')}`,
         tooltip: [
           `Agent Bridge is running at ${state.phoneUrl}`,
           `Agents: ${agents}`,
           state.localOnly ? 'Reachable from this computer only.' : '',
+          state.tunnel ? 'Public through a tunnel: only paired devices get in.' : '',
           'Click to pair a device.',
         ]
           .filter(Boolean)
