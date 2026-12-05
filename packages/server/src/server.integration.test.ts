@@ -171,6 +171,15 @@ describe('listener rules (hard rule 6)', () => {
     ).resolves.toBeDefined();
   });
 
+  it('learns new host names at runtime (tunnel URLs)', async () => {
+    const tunneled = await startServer(base);
+    const headers = { Host: 'abc-def.trycloudflare.com' };
+    expect((await http('/', { headers, port: tunneled.port })).status).toBe(421);
+    tunneled.allowHostname('abc-def.trycloudflare.com');
+    expect((await http('/', { headers, port: tunneled.port })).status).toBe(200);
+    await tunneled.close();
+  });
+
   it('rejects cross-origin WebSocket upgrades and wrong paths', async () => {
     await expect(connect({ origin: 'http://evil.example' })).rejects.toThrow('HTTP 403');
     await expect(connect({ path: '/socket' })).rejects.toThrow('HTTP 404');
@@ -265,6 +274,17 @@ describe('pairing over HTTP', () => {
     expect((await post({ code }, {}, strict.port)).status).toBe(429);
     await expect(connect({ url: strict.url })).rejects.toThrow('HTTP 429');
     await strict.close();
+  });
+
+  it('behind a trusted proxy, limits each forwarded client separately', async () => {
+    const proxied = await startServer({ ...base, rateLimit: { maxFailures: 2 }, trustProxy: true });
+    const from = (ip: string) => ({ 'X-Forwarded-For': `6.6.6.6, ${ip}` });
+    expect((await post({ code: 'AAAA2222' }, from('203.0.113.1'), proxied.port)).status).toBe(401);
+    expect((await post({ code: 'AAAA2222' }, from('203.0.113.1'), proxied.port)).status).toBe(401);
+    expect((await post({ code: 'AAAA2222' }, from('203.0.113.1'), proxied.port)).status).toBe(429);
+    const { code } = devices.createPairingCode();
+    expect((await post({ code }, from('198.51.100.7'), proxied.port)).status).toBe(200);
+    await proxied.close();
   });
 });
 
