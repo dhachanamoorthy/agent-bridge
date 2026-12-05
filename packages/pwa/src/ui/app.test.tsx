@@ -258,4 +258,140 @@ describe('App', () => {
     expect(host.sockets.length).toBe(sockets + 1);
     expect(el.querySelector('.conn')?.textContent).toBe('Connected');
   });
+
+  it('docks the chat list as a sidebar on wide screens and handles shortcuts', async () => {
+    const keys = new Set<(e: KeyboardEvent) => void>();
+    const press = (init: KeyboardEventInit) =>
+      act(() => {
+        for (const l of keys) l(new KeyboardEvent('keydown', { cancelable: true, ...init }));
+      });
+    const { el } = await start(new FakeHost(), {
+      media: () => ({ matches: () => true, subscribe: () => () => {} }),
+      onKeyDown: (l: (e: KeyboardEvent) => void) => {
+        keys.add(l);
+        return () => keys.delete(l);
+      },
+    });
+    expect(el.querySelector('.app.is-wide aside.sidebar nav[aria-label="Chats"]')).not.toBeNull();
+    expect(menu(el)).toBeNull();
+    expect(drawer(el)).toBeNull();
+    await newChat(el);
+    expect(el.querySelector('.sidebar .session-pick[aria-current="page"]')).not.toBeNull();
+    // Enter sends on a fine pointer: the hint says so.
+    expect(el.querySelector('.composer-hint')?.textContent).toContain('send');
+    await press({ key: '/' });
+    expect(document.activeElement?.id).toBe('prompt');
+    await press({ key: 'k', metaKey: true });
+    expect(document.activeElement?.classList.contains('session-pick')).toBe(true);
+    await press({ key: ',', ctrlKey: true });
+    const settings = el.querySelector('dialog[aria-label="Settings"]') as HTMLDialogElement;
+    expect(settings.open).toBe(true);
+    expect(settings.textContent).toContain('Keyboard shortcuts');
+    await click(byText(settings, 'button', 'Done'));
+    await press({ key: 'n', code: 'KeyN', altKey: true });
+    expect(el.querySelector('.home')).not.toBeNull();
+  });
+
+  it('opens the drawer with Mod+K on narrow screens and settings from the drawer', async () => {
+    const keys = new Set<(e: KeyboardEvent) => void>();
+    const { el } = await start(new FakeHost(), {
+      media: (q: string) => ({ matches: () => q.includes('pointer'), subscribe: () => () => {} }),
+      onKeyDown: (l: (e: KeyboardEvent) => void) => {
+        keys.add(l);
+        return () => keys.delete(l);
+      },
+    });
+    await act(() => {
+      for (const l of keys) l(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true }));
+    });
+    expect(drawer(el).open).toBe(true);
+    await click(byText(drawer(el), 'button', 'Settings'));
+    expect(drawer(el).open).toBe(false);
+    expect((el.querySelector('dialog[aria-label="Settings"]') as HTMLDialogElement).open).toBe(
+      true,
+    );
+  });
+
+  it('unpairs from settings and returns to the pairing screen', async () => {
+    const { el, env } = await start();
+    await click(menu(el));
+    await click(byText(drawer(el), 'button', 'Settings'));
+    const settings = el.querySelector('dialog[aria-label="Settings"]') as HTMLElement;
+    expect(settings.textContent).toContain('h'); // origin from ws://h/ws
+    await click(byText(settings, 'button', 'Unpair this device'));
+    await click(byText(settings, 'button', 'Unpair now'));
+    await settle();
+    expect(el.querySelector('#pair-code')).not.toBeNull();
+    expect(env.storage.getItem('agent-bridge.device')).toBeNull();
+  });
+
+  it('shows a skeleton while history syncs, not the empty state', async () => {
+    const host = new FakeHost();
+    let reply: () => void = () => {};
+    const { el, env } = await start(host);
+    await newChat(el);
+    host.emit('s1', {
+      type: 'message.delta',
+      data: { messageId: 'user-1', role: 'user', text: 'earlier' },
+    });
+    await settle();
+    // Reload: the session is restored from storage and synced from 0.
+    host.override('sync', (s, cmd) => {
+      reply = () => {
+        for (const e of host.logs.get('s1') ?? []) s.push(e);
+        s.push({ type: 'response', id: cmd.id, ok: true, result: { lastSeq: 2 } });
+      };
+    });
+    const again = await mount(<Root env={env} initial={paired} />);
+    mounted.push(again);
+    await settle();
+    expect(again.querySelector('.skeleton')).not.toBeNull();
+    expect(again.querySelector('.empty')).toBeNull();
+    reply();
+    await settle();
+    expect(again.querySelector('.skeleton')).toBeNull();
+    expect(again.querySelector('.msg-user')?.textContent).toContain('earlier');
+  });
+
+  it('a prompt the host rejects can be edited back into the composer', async () => {
+    const host = new FakeHost();
+    const { el } = await start(host);
+    await newChat(el);
+    host.override('prompt.send', (s, cmd) =>
+      s.push({
+        type: 'response',
+        id: cmd.id,
+        ok: false,
+        error: { code: 'bad_request', message: 'a turn is already running' },
+      }),
+    );
+    const box = el.querySelector('#prompt') as HTMLTextAreaElement;
+    await act(() => {
+      box.value = 'please';
+      box.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await click(byText(el, 'button', 'Send'));
+    await settle();
+    expect(box.value).toBe('');
+    expect(el.querySelector('.msg-user.is-failed')?.textContent).toContain('please');
+    expect(el.querySelector('.notice[role="alert"]')?.textContent).toContain('already running');
+    await click(byText(el, '.msg-failed button', 'Edit'));
+    await settle();
+    expect(el.querySelector('.msg-user')).toBeNull();
+    expect(box.value).toBe('please');
+  });
+
+  it('highlights finished code blocks', async () => {
+    const { el, host } = await start();
+    await newChat(el);
+    host.emit('s1', {
+      type: 'message.delta',
+      data: { messageId: 'a1', role: 'assistant', text: '```ts\nconst a = 1;\n```' },
+    });
+    await settle();
+    expect(el.querySelector('code.hljs')).toBeNull();
+    host.emit('s1', { type: 'message.done', data: { messageId: 'a1' } });
+    await vi.waitFor(() => expect(el.querySelector('code.hljs .hljs-keyword')).not.toBeNull());
+    expect(el.querySelector('code.hljs')?.textContent).toBe('const a = 1;');
+  });
 });

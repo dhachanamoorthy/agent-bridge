@@ -32,6 +32,9 @@ export class Client {
   readonly #transport: Transport;
   readonly #unsubscribe: (() => void) | undefined;
   readonly #storage: KeyValueStore | undefined;
+  /** Optimistic prompts this page sent, for retry: localId -> what was sent. */
+  readonly #prompts = new Map<string, { text: string; context: ContextRef[] }>();
+  #nextLocal = 0;
 
   constructor({ store, storage, ...transport }: ClientOptions) {
     this.#store = store;
@@ -105,11 +108,60 @@ export class Client {
     });
   }
 
-  /** Returns true when the server accepted the prompt (the draft can be cleared). */
-  async sendPrompt(sessionId: string, text: string, context?: ContextRef[]): Promise<boolean> {
-    const data = context?.length ? { sessionId, text, context } : { sessionId, text };
-    const ok = await this.#run(() => this.#transport.request('prompt.send', data));
-    return ok !== undefined;
+  /**
+   * Send a prompt. It shows at once as an optimistic item that the host's echo replaces; if the host
+   * rejects it, the item is marked failed and can be retried or discarded. Returns true when accepted.
+   */
+  async sendPrompt(sessionId: string, text: string, context: ContextRef[] = []): Promise<boolean> {
+    const localId = `local-${++this.#nextLocal}`;
+    this.#prompts.set(localId, { text, context });
+    this.#store.dispatch({
+      type: 'prompt.pending',
+      sessionId,
+      localId,
+      text,
+      ...(context.length ? { context } : {}),
+    });
+    return this.#deliver(sessionId, localId);
+  }
+
+  /** Send a failed prompt again. */
+  async retryPrompt(sessionId: string, localId: string): Promise<boolean> {
+    if (!this.#prompts.has(localId)) return false;
+    this.#store.dispatch({ type: 'prompt.retry', sessionId, localId });
+    return this.#deliver(sessionId, localId);
+  }
+
+  /** Drop a failed prompt; returns what it said (e.g. to edit it in the composer). */
+  discardPrompt(
+    sessionId: string,
+    localId: string,
+  ): { text: string; context: ContextRef[] } | undefined {
+    const sent = this.#prompts.get(localId);
+    this.#prompts.delete(localId);
+    this.#store.dispatch({ type: 'prompt.discard', sessionId, localId });
+    return sent;
+  }
+
+  async #deliver(sessionId: string, localId: string): Promise<boolean> {
+    const sent = this.#prompts.get(localId);
+    if (!sent) return false;
+    const { text, context } = sent;
+    const data = context.length ? { sessionId, text, context } : { sessionId, text };
+    const ok = (await this.#run(() => this.#transport.request('prompt.send', data))) !== undefined;
+    if (ok) {
+      this.#prompts.delete(localId);
+    } else {
+      // Still waiting for an echo means the host never took it (an echo would have replaced it).
+      const item = this.#store
+        .getState()
+        .sessions[sessionId]?.items.find(
+          (i) => i.kind === 'message' && i.id === localId && i.delivery !== undefined,
+        );
+      if (item) this.#store.dispatch({ type: 'prompt.failed', sessionId, localId });
+      else this.#prompts.delete(localId);
+    }
+    return ok;
   }
 
   async interrupt(sessionId: string): Promise<void> {
@@ -145,13 +197,16 @@ export class Client {
   }
 
   #notice(e: unknown): void {
-    const text =
-      e instanceof RequestError && e.code === 'disconnected'
-        ? 'Not connected to your computer. Retrying…'
-        : e instanceof Error
-          ? e.message
-          : 'Something went wrong';
-    this.#store.dispatch({ type: 'notice', text });
+    if (e instanceof RequestError && (e.code === 'disconnected' || e.code === 'timeout')) {
+      const text =
+        e.code === 'disconnected'
+          ? 'Not connected to your computer. Retrying…'
+          : 'Your computer did not answer in time.';
+      this.#store.dispatch({ type: 'notice', text, level: 'warn' });
+      return;
+    }
+    const text = e instanceof Error ? e.message : 'Something went wrong';
+    this.#store.dispatch({ type: 'notice', text, level: 'error' });
   }
 
   #inbound(m: Inbound): void {

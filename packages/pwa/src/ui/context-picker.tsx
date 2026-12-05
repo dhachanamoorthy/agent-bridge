@@ -1,5 +1,6 @@
 import type { ContextRef } from '@agent-bridge/protocol';
 import { useEffect, useState } from 'preact/hooks';
+import { Icon } from './icon.js';
 import { Sheet } from './sheet.js';
 
 const DEBOUNCE_MS = 150;
@@ -93,6 +94,7 @@ export function ContextPicker(props: {
       </label>
       <input
         id="picker-query"
+        class="input-search"
         type="search"
         autoComplete="off"
         autoCapitalize="off"
@@ -124,8 +126,8 @@ export function ContextPicker(props: {
                 aria-pressed={on}
                 onClick={() => props.onToggle(ref)}
               >
-                <span class="picker-check" aria-hidden="true">
-                  {on ? '✓' : '+'}
+                <span class="picker-check">
+                  <Icon name={on ? 'check' : 'plus'} size={14} />
                 </span>
                 <span class="picker-path">{refLabel(ref)}</span>
               </button>

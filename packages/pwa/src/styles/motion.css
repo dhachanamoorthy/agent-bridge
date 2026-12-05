@@ -1,0 +1,74 @@
+/* Motion is functional only: short fades, a progress bar, spinners. All of it stops under reduce. */
+
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes indeterminate {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(340%);
+  }
+}
+
+@keyframes breathe {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.is-streaming .md > :last-child::after {
+  animation: blink 1s steps(2) infinite;
+}
+
+.tool-running .tool-icon .icon {
+  animation: spin 0.9s linear infinite;
+}
+
+.progress::before {
+  animation: indeterminate 1.4s var(--ease) infinite;
+}
+
+.status-dot,
+.skeleton-row {
+  animation: breathe 1.4s ease-in-out infinite;
+}
+
+.status-error .status-dot {
+  animation: none;
+}
+
+/* The sheet backdrop fades in. Content itself never fades: text is always at full contrast. */
+.sheet[open]::backdrop {
+  transition:
+    opacity var(--dur) var(--ease),
+    display var(--dur) allow-discrete,
+    overlay var(--dur) allow-discrete;
+}
+
+@starting-style {
+  .sheet[open]::backdrop {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    /* biome-ignore lint/complexity/noImportantStyles: reduced motion must beat every component rule. */
+    animation: none !important;
+    /* biome-ignore lint/complexity/noImportantStyles: as above. */
+    transition: none !important;
+  }
+}

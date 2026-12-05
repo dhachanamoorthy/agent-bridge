@@ -1,6 +1,7 @@
 import type {
   Capabilities,
   CommandResult,
+  ContextRef,
   EventData,
   LooseEnvelope,
   ProtocolEvent,
@@ -17,7 +18,16 @@ export type TimelineItem =
       role: 'user' | 'assistant';
       text: string;
       done: boolean;
+      /** Epoch ms the message started (server clock). */
+      ts?: number;
       usage?: EventData<'message.done'>['usage'];
+      /**
+       * Only on a prompt this device sent that the host has not echoed yet (optimistic). The echo
+       * replaces the item; `failed` means `prompt.send` was rejected and the user may retry.
+       */
+      delivery?: 'sending' | 'failed';
+      /** References attached to a prompt sent from this device (kept in memory only). */
+      context?: ContextRef[];
     }
   | {
       kind: 'tool';
@@ -26,6 +36,9 @@ export type TimelineItem =
       summary: string;
       input?: unknown;
       result?: EventData<'tool.result'>;
+      ts?: number;
+      /** When the result arrived; with `ts`, the tool's duration. */
+      endTs?: number;
     }
   | {
       kind: 'permission';
@@ -39,9 +52,10 @@ export type TimelineItem =
        */
       state: 'pending' | 'answered' | 'closed';
       answer?: string;
+      ts?: number;
     }
-  /** Any other event (reserved `diff`, or a type this client does not know): rendered by type or fallback. */
-  | { kind: 'event'; id: string; type: string; data: unknown };
+  /** Any other event (`diff`, or a type this client does not know): rendered by type or fallback. */
+  | { kind: 'event'; id: string; type: string; data: unknown; ts?: number };
 
 interface SessionInfo {
   agent: { id: string; displayName: string };
@@ -72,6 +86,8 @@ export interface SessionView {
   ended?: EventData<'session.ended'>;
   /** The server no longer knows the session (e.g. it restarted). */
   lost?: string;
+  /** Epoch ms of the latest event applied. */
+  updatedAt?: number;
   items: TimelineItem[];
   /** `kind:id` -> index in `items`. */
   index: Record<string, number>;
@@ -84,8 +100,16 @@ export interface AppState {
   /** Session ids, newest first. */
   order: string[];
   activeSessionId?: string;
-  /** Last user-facing problem (failed command etc.), shown until dismissed. */
-  notice?: string;
+  /** Last user-facing message (failed command etc.). `id` changes with every new notice. */
+  notice?: Notice;
+}
+
+type NoticeLevel = 'info' | 'warn' | 'error';
+
+export interface Notice {
+  id: number;
+  text: string;
+  level: NoticeLevel;
 }
 
 export type Action =
@@ -102,7 +126,22 @@ export type Action =
   | { type: 'foreign'; envelope: LooseEnvelope; render: boolean }
   | { type: 'permission.answered'; sessionId: string; requestId: string; optionId: string }
   | { type: 'permission.closed'; sessionId: string; requestId: string }
-  | { type: 'notice'; text: string | undefined };
+  /** Optimistic prompt from this device, shown until the host echoes it. */
+  | {
+      type: 'prompt.pending';
+      sessionId: string;
+      localId: string;
+      text: string;
+      context?: ContextRef[];
+    }
+  | { type: 'prompt.failed'; sessionId: string; localId: string }
+  /** A failed prompt is being sent again. */
+  | { type: 'prompt.retry'; sessionId: string; localId: string }
+  | { type: 'prompt.discard'; sessionId: string; localId: string }
+  | { type: 'notice'; text: string | undefined; level?: NoticeLevel };
+
+/** Index-key prefix of optimistic prompts (`p:` is taken by permissions). */
+const PENDING = 'q:';
 
 export const initialState: AppState = {
   connection: { phase: 'stopped' },
@@ -132,7 +171,10 @@ export function reducer(state: AppState, action: Action): AppState {
     case 'agents':
       return { ...state, agents: action.agents };
     case 'notice': {
-      if (action.text !== undefined) return { ...state, notice: action.text };
+      if (action.text !== undefined) {
+        const id = (state.notice?.id ?? 0) + 1;
+        return { ...state, notice: { id, text: action.text, level: action.level ?? 'error' } };
+      }
       const { notice: _, ...rest } = state;
       return rest;
     }
@@ -204,6 +246,7 @@ export function reducer(state: AppState, action: Action): AppState {
               id: String(envelope.seq),
               type: envelope.type,
               data: envelope.data,
+              ts: envelope.ts,
             })
           : s,
       );
@@ -224,13 +267,43 @@ export function reducer(state: AppState, action: Action): AppState {
             : item,
         ),
       );
+    case 'prompt.pending':
+      return updateSession(state, action.sessionId, (s) => {
+        const key = `${PENDING}${action.localId}`;
+        if (key in s.index) return s;
+        const item: TimelineItem = {
+          kind: 'message',
+          id: action.localId,
+          role: 'user',
+          text: action.text,
+          done: true,
+          delivery: 'sending',
+        };
+        if (action.context?.length) item.context = action.context;
+        return append(s, key, item);
+      });
+    case 'prompt.failed':
+    case 'prompt.retry': {
+      const delivery = action.type === 'prompt.failed' ? 'failed' : 'sending';
+      return updateSession(state, action.sessionId, (s) =>
+        updateItem(s, `${PENDING}${action.localId}`, (item) =>
+          item.kind === 'message' && item.delivery !== undefined && item.delivery !== delivery
+            ? { ...item, delivery }
+            : item,
+        ),
+      );
+    }
+    case 'prompt.discard':
+      return updateSession(state, action.sessionId, (s) =>
+        removeItem(s, `${PENDING}${action.localId}`),
+      );
   }
 }
 
 /** Seq bookkeeping shared by known and foreign events: dedupe, gap detection, lazy session creation. */
 function applyEnvelope(
   state: AppState,
-  envelope: { seq: number; sessionId: string; agentId: string },
+  envelope: { seq: number; sessionId: string; agentId: string; ts: number },
   apply: (s: SessionView) => SessionView,
 ): AppState {
   const existing = state.sessions[envelope.sessionId];
@@ -241,7 +314,12 @@ function applyEnvelope(
     if (session.needsSync && existing) return state;
     return putSession(state, { ...session, needsSync: true }, !existing);
   }
-  const next = { ...apply(session), lastSeq: envelope.seq, missed: session.missed + gap };
+  const next = {
+    ...apply(session),
+    lastSeq: envelope.seq,
+    missed: session.missed + gap,
+    updatedAt: envelope.ts,
+  };
   return putSession(state, next, !existing);
 }
 
@@ -270,7 +348,22 @@ function applyEvent(s: SessionView, event: ProtocolEvent): SessionView {
           item.kind === 'message' ? { ...item, text: item.text + text } : item,
         );
       }
-      return append(s, key, { kind: 'message', id: messageId, role, text, done: false });
+      const item: TimelineItem = {
+        kind: 'message',
+        id: messageId,
+        role,
+        text,
+        done: false,
+        ts: event.ts,
+      };
+      if (role !== 'user') return append(s, key, item);
+      // The host echoes every prompt: the echo of one sent from here replaces its optimistic item.
+      const pending = s.items.find(
+        (i) => i.kind === 'message' && i.delivery !== undefined && i.text === text,
+      );
+      if (pending?.kind !== 'message') return append(s, key, item);
+      if (pending.context) item.context = pending.context;
+      return append(removeItem(s, `${PENDING}${pending.id}`), key, item);
     }
     case 'message.done': {
       const { usage } = event.data;
@@ -285,7 +378,7 @@ function applyEvent(s: SessionView, event: ProtocolEvent): SessionView {
       const { callId, name, summary, input } = event.data;
       const key = `t:${callId}`;
       if (key in s.index) return s;
-      const item: TimelineItem = { kind: 'tool', id: callId, name, summary };
+      const item: TimelineItem = { kind: 'tool', id: callId, name, summary, ts: event.ts };
       if (input !== undefined) item.input = input;
       return append(s, key, item);
     }
@@ -299,10 +392,11 @@ function applyEvent(s: SessionView, event: ProtocolEvent): SessionView {
           name: 'tool',
           summary: event.data.summary ?? '',
           result: event.data,
+          endTs: event.ts,
         });
       }
       return updateItem(s, key, (item) =>
-        item.kind === 'tool' ? { ...item, result: event.data } : item,
+        item.kind === 'tool' ? { ...item, result: event.data, endTs: event.ts } : item,
       );
     }
     case 'permission.request': {
@@ -316,6 +410,7 @@ function applyEvent(s: SessionView, event: ProtocolEvent): SessionView {
         detail,
         options,
         state: 'pending',
+        ts: event.ts,
       });
     }
     case 'diff':
@@ -324,6 +419,7 @@ function applyEvent(s: SessionView, event: ProtocolEvent): SessionView {
         id: String(event.seq),
         type: event.type,
         data: event.data,
+        ts: event.ts,
       });
   }
 }
@@ -340,6 +436,18 @@ function closePermissions(s: SessionView): SessionView {
 
 function append(s: SessionView, key: string, item: TimelineItem): SessionView {
   return { ...s, items: [...s.items, item], index: { ...s.index, [key]: s.items.length } };
+}
+
+/** Drop one item and re-point the index at the items after it. */
+function removeItem(s: SessionView, key: string): SessionView {
+  const at = s.index[key];
+  if (at === undefined) return s;
+  const items = s.items.filter((_, i) => i !== at);
+  const index: Record<string, number> = {};
+  for (const [k, i] of Object.entries(s.index)) {
+    if (k !== key) index[k] = i > at ? i - 1 : i;
+  }
+  return { ...s, items, index };
 }
 
 function updateItem(

@@ -48,8 +48,8 @@ async function show(vnode: preact.ComponentChild) {
 }
 
 describe('Composer', () => {
-  it('sends trimmed-nonempty text and clears the draft only on success', async () => {
-    const onSend = vi.fn(async () => false);
+  it('sends trimmed-nonempty text and clears the draft at once (optimistic)', async () => {
+    const onSend = vi.fn();
     const { el, textarea, form } = await show(
       <Composer controls={controls()} onSend={onSend} onStop={vi.fn()} />,
     );
@@ -62,9 +62,7 @@ describe('Composer', () => {
     expect(send.disabled).toBe(false);
     await submit(form);
     expect(onSend).toHaveBeenCalledWith('hello', []);
-    expect(textarea.value).toBe('hello');
-    onSend.mockResolvedValue(true);
-    await submit(form);
+    // The prompt now lives in the timeline (with Retry / Edit if it fails), not the composer.
     expect(textarea.value).toBe('');
   });
 
@@ -81,26 +79,77 @@ describe('Composer', () => {
     expect(onStop).toHaveBeenCalled();
   });
 
-  it('shows progress while sending and sends with Ctrl/⌘+Enter', async () => {
-    let accept: (ok: boolean) => void = () => {};
-    const onSend = vi.fn(() => new Promise<boolean>((r) => (accept = r)));
-    const { el, textarea } = await show(
+  it('sends with Ctrl/⌘+Enter; Enter sends only when enterSends (desktop)', async () => {
+    const onSend = vi.fn();
+    const key = (target: HTMLElement, init: KeyboardEventInit) =>
+      act(() => {
+        target.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, ...init }));
+      });
+    const { textarea } = await show(
       <Composer controls={controls()} onSend={onSend} onStop={vi.fn()} />,
     );
     await type(textarea, 'go');
-    await act(() => {
-      textarea.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
-    });
+    await key(textarea, { key: 'Enter' });
     expect(onSend).not.toHaveBeenCalled();
-    await act(() => {
-      textarea.dispatchEvent(
-        new KeyboardEvent('keydown', { key: 'Enter', metaKey: true, bubbles: true }),
-      );
-    });
+    await key(textarea, { key: 'Enter', metaKey: true });
     expect(onSend).toHaveBeenCalledTimes(1);
-    expect(byText<HTMLButtonElement>(el, 'button', 'Sending…').disabled).toBe(true);
-    await act(async () => accept(true));
     expect(textarea.value).toBe('');
+
+    const desk = await show(
+      <Composer controls={controls()} onSend={onSend} onStop={vi.fn()} enterSends />,
+    );
+    await type(desk.textarea, 'line one');
+    await key(desk.textarea, { key: 'Enter', shiftKey: true });
+    expect(onSend).toHaveBeenCalledTimes(1);
+    await key(desk.textarea, { key: 'Enter' });
+    expect(onSend).toHaveBeenLastCalledWith('line one', []);
+    expect(desk.el.querySelector('.composer-hint')?.textContent).toContain('send');
+  });
+
+  it('stops with Escape, keeps Send and Stop as separate buttons, and explains why it is disabled', async () => {
+    const onStop = vi.fn();
+    const busy = await show(
+      <Composer
+        controls={controls({ send: false, stop: true })}
+        onSend={vi.fn()}
+        onStop={onStop}
+        enterSends
+      />,
+    );
+    await act(() => {
+      busy.textarea.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    });
+    expect(onStop).toHaveBeenCalledTimes(1);
+    expect(busy.el.querySelector('.composer-hint')?.textContent).toBe('Esc to stop');
+
+    const off = await show(
+      <Composer
+        controls={controls({ send: false })}
+        onSend={vi.fn()}
+        onStop={vi.fn()}
+        unavailable="Session ended"
+      />,
+    );
+    expect(off.el.querySelector('.composer-hint')?.textContent).toBe('Session ended');
+    await act(() => {
+      off.textarea.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    });
+    expect(onStop).toHaveBeenCalledTimes(1);
+  });
+
+  it('restores a draft handed back (edit a failed prompt) and focuses on request', async () => {
+    const { textarea, el } = await show(
+      <Composer
+        controls={controls()}
+        onSend={vi.fn()}
+        onStop={vi.fn()}
+        restore={{ text: 'fix it', context: [{ kind: 'file', path: 'b.ts' }] }}
+        focusTick={1}
+      />,
+    );
+    expect(textarea.value).toBe('fix it');
+    expect(el.querySelector('.chip-label')?.textContent).toBe('b.ts');
+    expect(document.activeElement).toBe(textarea);
   });
 
   it('keeps the draft (text + references) per session across remounts', async () => {

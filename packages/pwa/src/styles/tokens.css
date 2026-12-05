@@ -1,0 +1,104 @@
+/*
+ * Design tokens. Colours follow VS Code's Light Modern / Dark Modern themes. `light-dark()` picks by
+ * `color-scheme`: the OS decides unless the user chose a theme (`html[data-theme]`).
+ */
+:root {
+  color-scheme: light dark;
+
+  /* Surfaces */
+  --bg: light-dark(#ffffff, #1f1f1f); /* editor */
+  --bg-side: light-dark(#f8f8f8, #181818); /* side bar, title bar, panels */
+  --surface: light-dark(#f2f2f2, #2a2a2a); /* hover, user turns */
+  --surface-2: light-dark(#e6e6e6, #333333); /* pressed */
+  --input-bg: light-dark(#ffffff, #2a2a2a);
+  --code-bg: light-dark(#f8f8f8, #181818);
+  --code-head: light-dark(#f0f0f0, #222222);
+  --border: light-dark(#e5e5e5, #2b2b2b);
+  --border-strong: light-dark(#cecece, #3c3c3c);
+
+  /* Text */
+  --fg: light-dark(#1f1f1f, #cccccc);
+  --fg-strong: light-dark(#000000, #ffffff);
+  --muted: light-dark(#616161, #9d9d9d);
+
+  /* Accent (buttons, focus, links, selection) */
+  --accent: light-dark(#005fb8, #0078d4);
+  --accent-hover: light-dark(#0258a8, #026ec1);
+  --accent-fg: #ffffff;
+  --accent-soft: light-dark(#e5f0fb, #0a3354);
+  --link: light-dark(#005fb8, #4daafc);
+  --focus: light-dark(#005fb8, #0078d4);
+
+  /* Status */
+  --ok: light-dark(#2b7a2f, #89d185);
+  --warn: light-dark(#8a5300, #cca700);
+  --danger: light-dark(#c42b1c, #f48771);
+  --info: light-dark(#005fb8, #3794ff);
+  --ok-soft: light-dark(#e7f4e8, #1c2e1d);
+  --warn-soft: light-dark(#fdf3dc, #332b12);
+  --danger-soft: light-dark(#fdecea, #3a1d1b);
+  --info-soft: light-dark(#e5f0fb, #10283f);
+
+  /* Diffs */
+  --diff-add-bg: light-dark(#e6f6ea, rgb(46 160 67 / 16%));
+  --diff-del-bg: light-dark(#fdeaea, rgb(248 81 73 / 16%));
+  --diff-add-fg: light-dark(#1a6d2b, #7ee787);
+  --diff-del-fg: light-dark(#b3261e, #ffa198);
+
+  --shadow: 0 4px 20px light-dark(rgb(0 0 0 / 14%), rgb(0 0 0 / 55%));
+  --scrim: rgb(0 0 0 / 40%);
+
+  /* Shape and rhythm */
+  --radius-sm: 3px;
+  --radius: 5px;
+  --radius-lg: 8px;
+  --sp-1: 2px;
+  --sp-2: 4px;
+  --sp-3: 6px;
+  --sp-4: 8px;
+  --sp-5: 12px;
+  --sp-6: 16px;
+  --sp-7: 24px;
+
+  /* Type */
+  --font:
+    -apple-system, BlinkMacSystemFont, "Segoe WPC", "Segoe UI", system-ui, Ubuntu, "Droid Sans",
+    sans-serif;
+  --mono:
+    ui-monospace, "SF Mono", SFMono-Regular, Menlo, "Cascadia Code", Consolas, "Liberation Mono",
+    monospace;
+  --text-xs: 11px;
+  --text-sm: 12px;
+  --text-md: 13px;
+  --text-base: 15px;
+  --text-lg: 17px;
+
+  /* Touch first; a fine pointer gets the denser desktop sizes below. */
+  --tap: 44px;
+  --control: 36px;
+  --header-h: 48px;
+  --content-w: 760px;
+
+  /* Motion: functional only. */
+  --dur-fast: 80ms;
+  --dur: 120ms;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+}
+
+@media (pointer: fine) {
+  :root {
+    --tap: 28px;
+    --control: 28px;
+    --header-h: 40px;
+    --text-base: 13px;
+    --text-lg: 15px;
+  }
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}

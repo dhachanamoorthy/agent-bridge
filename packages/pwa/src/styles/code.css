@@ -1,0 +1,83 @@
+/* Syntax colours for highlight.js tokens: VS Code Light Modern / Dark Modern editor colours. */
+.hljs-keyword,
+.hljs-literal,
+.hljs-selector-tag,
+.hljs-tag .hljs-name,
+.hljs-section {
+  color: light-dark(#0000ff, #569cd6);
+}
+
+.hljs-title.function_,
+.hljs-title {
+  color: light-dark(#795e26, #dcdcaa);
+}
+
+.hljs-built_in,
+.hljs-type,
+.hljs-title.class_,
+.hljs-class .hljs-title {
+  color: light-dark(#1d6b82, #4ec9b0);
+}
+
+.hljs-string,
+.hljs-template-tag,
+.hljs-addition {
+  color: light-dark(#a31515, #ce9178);
+}
+
+.hljs-number,
+.hljs-symbol {
+  color: light-dark(#0b7a50, #b5cea8);
+}
+
+.hljs-comment,
+.hljs-quote {
+  color: light-dark(#008000, #6a9955);
+  font-style: italic;
+}
+
+.hljs-variable,
+.hljs-params,
+.hljs-attr,
+.hljs-property,
+.hljs-template-variable {
+  color: light-dark(#001080, #9cdcfe);
+}
+
+.hljs-attribute {
+  color: light-dark(#c80000, #9cdcfe);
+}
+
+.hljs-regexp,
+.hljs-link {
+  color: light-dark(#811f3f, #d16969);
+}
+
+.hljs-meta,
+.hljs-meta .hljs-keyword,
+.hljs-doctag {
+  color: light-dark(#af00db, #c586c0);
+}
+
+.hljs-selector-class,
+.hljs-selector-id {
+  color: light-dark(#800000, #d7ba7d);
+}
+
+.hljs-deletion {
+  color: var(--diff-del-fg);
+  background: var(--diff-del-bg);
+}
+
+.hljs-addition {
+  color: var(--diff-add-fg);
+  background: var(--diff-add-bg);
+}
+
+.hljs-emphasis {
+  font-style: italic;
+}
+
+.hljs-strong {
+  font-weight: 600;
+}

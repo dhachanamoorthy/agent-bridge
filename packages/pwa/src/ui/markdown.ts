@@ -21,10 +21,11 @@ const marked = new Marked({
     // Code blocks get a copy button; `data-copy` is handled by delegation in `Markdown`.
     code({ text, lang }: Tokens.Code) {
       const language = (lang ?? '').match(/^[\w+#.-]+/)?.[0] ?? '';
-      const label = language ? `<span class="code-lang">${escapeHtml(language)}</span>` : '';
+      const label = `<span class="code-lang">${escapeHtml(language || 'text')}</span>`;
       const cls = language ? ` class="language-${escapeHtml(language)}"` : '';
       return (
-        `<div class="code">${label}<button type="button" class="code-copy" data-copy>Copy</button>` +
+        `<div class="code"><div class="code-head">${label}` +
+        `<button type="button" class="code-copy" data-copy>Copy</button></div>` +
         `<pre><code${cls}>${escapeHtml(text)}</code></pre></div>`
       );
     },

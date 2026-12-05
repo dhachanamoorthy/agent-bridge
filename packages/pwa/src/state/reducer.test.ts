@@ -79,7 +79,7 @@ describe('reducer: events', () => {
       workspace: { name: 'demo' },
     });
     expect(s.items).toEqual([
-      { kind: 'message', id: 'user-1', role: 'user', text: 'hi', done: true },
+      { kind: 'message', id: 'user-1', role: 'user', text: 'hi', done: true, ts: 0 },
       {
         kind: 'tool',
         id: 'c1',
@@ -87,6 +87,8 @@ describe('reducer: events', () => {
         summary: 'Read a.ts',
         input: { path: 'a.ts' },
         result: { callId: 'c1', status: 'ok', output: 'x' },
+        ts: 0,
+        endTs: 0,
       },
       {
         kind: 'message',
@@ -94,6 +96,7 @@ describe('reducer: events', () => {
         role: 'assistant',
         text: 'Hello',
         done: true,
+        ts: 0,
         usage: { outputTokens: 2 },
       },
     ]);
@@ -155,7 +158,7 @@ describe('reducer: events', () => {
       event(ev(2, 'message.done', { messageId: 'zzz' })),
     ]);
     expect(session(state).items).toEqual([
-      { kind: 'message', id: 'a', role: 'assistant', text: 'par', done: false },
+      { kind: 'message', id: 'a', role: 'assistant', text: 'par', done: false, ts: 0 },
     ]);
   });
 
@@ -171,6 +174,7 @@ describe('reducer: events', () => {
         name: 'tool',
         summary: 'failed',
         result: { callId: 'c9', status: 'error', summary: 'failed' },
+        endTs: 0,
       },
     ]);
     const noSummary = run([event(ev(1, 'tool.result', { callId: 'c', status: 'cancelled' }))]);
@@ -191,7 +195,7 @@ describe('reducer: events', () => {
   it('keeps reserved diff events for the registry', () => {
     const data = { path: 'a.ts', hunks: [] };
     const s = session(run([event(ev(1, 'diff', data))]));
-    expect(s.items).toEqual([{ kind: 'event', id: '1', type: 'diff', data }]);
+    expect(s.items).toEqual([{ kind: 'event', id: '1', type: 'diff', data, ts: 0 }]);
   });
 
   it('handles session.started without a model', () => {
@@ -296,7 +300,94 @@ describe('reducer: foreign events', () => {
     ]);
     const s = session(state);
     expect(s.lastSeq).toBe(2);
-    expect(s.items).toEqual([{ kind: 'event', id: '1', type: 'agent.mood', data: { hello: 1 } }]);
+    expect(s.items).toEqual([
+      { kind: 'event', id: '1', type: 'agent.mood', data: { hello: 1 }, ts: 0 },
+    ]);
+  });
+});
+
+describe('reducer: optimistic prompts', () => {
+  const echo = (seq: number, id: string, text: string) =>
+    event(ev(seq, 'message.delta', { messageId: id, role: 'user', text }));
+  const pending = (localId: string, text: string): Extract<Action, { type: 'prompt.pending' }> => ({
+    type: 'prompt.pending',
+    sessionId: 's1',
+    localId,
+    text,
+  });
+
+  it('shows a prompt at once and swaps it for the echo, keeping its context', () => {
+    const context = [{ kind: 'file' as const, path: 'a.ts' }];
+    let state = run([event(started), { ...pending('l1', 'hi'), context }]);
+    expect(session(state).items).toEqual([
+      {
+        kind: 'message',
+        id: 'l1',
+        role: 'user',
+        text: 'hi',
+        done: true,
+        delivery: 'sending',
+        context,
+      },
+    ]);
+    // Same id twice is a no-op.
+    expect(reducer(state, pending('l1', 'hi'))).toBe(state);
+    state = run(
+      [
+        echo(2, 'user-1', 'hi'),
+        event(ev(3, 'message.delta', { messageId: 'a1', role: 'assistant', text: 'yo' })),
+      ],
+      state,
+    );
+    const s = session(state);
+    expect(s.items.map((i) => i.id)).toEqual(['user-1', 'a1']);
+    expect(s.items[0]).toMatchObject({ text: 'hi', context });
+    expect(s.items[0]).not.toHaveProperty('delivery');
+    expect(s.index).toEqual({ 'm:user-1': 0, 'm:a1': 1 });
+  });
+
+  it('matches echoes by text, so prompts from another device do not consume ours', () => {
+    const state = run([event(started), pending('l1', 'mine'), echo(2, 'user-1', 'theirs')]);
+    expect(session(state).items.map((i) => i.id)).toEqual(['l1', 'user-1']);
+    expect(session(state).index).toEqual({ 'q:l1': 0, 'm:user-1': 1 });
+  });
+
+  it('marks a rejected prompt failed, retries and discards it', () => {
+    let state = run([event(started), pending('l1', 'a'), pending('l2', 'b')]);
+    state = reducer(state, { type: 'prompt.failed', sessionId: 's1', localId: 'l1' });
+    expect(session(state).items[0]).toMatchObject({ delivery: 'failed' });
+    expect(reducer(state, { type: 'prompt.failed', sessionId: 's1', localId: 'l1' })).toBe(state);
+    state = reducer(state, { type: 'prompt.retry', sessionId: 's1', localId: 'l1' });
+    expect(session(state).items[0]).toMatchObject({ delivery: 'sending' });
+    state = reducer(state, { type: 'prompt.discard', sessionId: 's1', localId: 'l1' });
+    expect(session(state).items.map((i) => i.id)).toEqual(['l2']);
+    expect(session(state).index).toEqual({ 'q:l2': 0 });
+    // Unknown ids and sessions change nothing.
+    expect(reducer(state, { type: 'prompt.discard', sessionId: 's1', localId: 'zz' })).toBe(state);
+    expect(reducer(state, { type: 'prompt.retry', sessionId: 's1', localId: 'zz' })).toBe(state);
+    expect(reducer(state, pending('x', 'y'))).not.toBe(state);
+    expect(reducer(state, { ...pending('x', 'y'), sessionId: 'nope' })).toBe(state);
+  });
+
+  it('a failed prompt that did reach the host is replaced by its echo', () => {
+    const state = run([
+      event(started),
+      pending('l1', 'hi'),
+      { type: 'prompt.failed', sessionId: 's1', localId: 'l1' },
+      echo(2, 'user-1', 'hi'),
+    ]);
+    expect(session(state).items.map((i) => i.id)).toEqual(['user-1']);
+  });
+
+  it('records when a session last changed and how long a tool took', () => {
+    const at = (seq: number, ts: number, e: ProtocolEvent) => event({ ...e, seq, ts });
+    const state = run([
+      at(1, 1000, started),
+      at(2, 2000, ev(2, 'tool.call', { callId: 'c', name: 'bash', summary: 'ls' })),
+      at(3, 3500, ev(3, 'tool.result', { callId: 'c', status: 'ok' })),
+    ]);
+    expect(session(state).updatedAt).toBe(3500);
+    expect(session(state).items[0]).toMatchObject({ ts: 2000, endTs: 3500 });
   });
 });
 
@@ -307,7 +398,13 @@ describe('reducer: app state', () => {
       { type: 'agents', agents: [{ id: 'mock', displayName: 'Mock', capabilities: caps }] },
       { type: 'notice', text: 'oops' },
     ]);
-    expect(state).toMatchObject({ connection: { phase: 'open' }, notice: 'oops' });
+    expect(state).toMatchObject({
+      connection: { phase: 'open' },
+      notice: { id: 1, text: 'oops', level: 'error' },
+    });
+    // Every notice gets a new id (so a repeated message re-arms auto-dismiss); level is kept.
+    state = reducer(state, { type: 'notice', text: 'oops', level: 'warn' });
+    expect(state.notice).toEqual({ id: 2, text: 'oops', level: 'warn' });
     state = reducer(state, { type: 'notice', text: undefined });
     expect(state).not.toHaveProperty('notice');
   });
@@ -434,7 +531,7 @@ describe('createStore', () => {
     expect(calls).toBe(0);
     store.dispatch({ type: 'notice', text: 'x' });
     expect(calls).toBe(1);
-    expect(store.getState().notice).toBe('x');
+    expect(store.getState().notice?.text).toBe('x');
     off();
     store.dispatch({ type: 'notice', text: 'y' });
     expect(calls).toBe(1);

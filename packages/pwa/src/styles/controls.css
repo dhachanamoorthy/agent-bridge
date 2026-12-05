@@ -1,0 +1,273 @@
+/* ---- Inputs ---- */
+
+input,
+textarea,
+select {
+  font: inherit;
+  font-size: max(16px, 1em); /* < 16px makes iOS zoom on focus */
+  color: inherit;
+  background: var(--input-bg);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  padding: var(--sp-3) var(--sp-4);
+  min-height: var(--tap);
+}
+
+@media (pointer: fine) {
+  input,
+  textarea,
+  select {
+    font-size: var(--text-md);
+    padding: var(--sp-2) var(--sp-3);
+  }
+}
+
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: 1px solid var(--focus);
+  outline-offset: -1px;
+  border-color: var(--focus);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--muted);
+}
+
+/* ---- Buttons ---- */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-3);
+  font: inherit;
+  font-size: var(--text-md);
+  line-height: 1.2;
+  min-height: var(--tap);
+  min-width: var(--tap);
+  padding: 0 var(--sp-5);
+  border-radius: var(--radius);
+  border: 1px solid var(--border-strong);
+  background: var(--bg);
+  color: var(--fg);
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  transition:
+    background-color var(--dur-fast) linear,
+    border-color var(--dur-fast) linear,
+    color var(--dur-fast) linear;
+}
+
+.btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.btn:hover:not(:disabled) {
+  background: var(--surface);
+}
+
+.btn:active:not(:disabled) {
+  background: var(--surface-2);
+}
+
+.btn-primary,
+.btn-allow {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-fg);
+}
+
+.btn-primary:hover:not(:disabled),
+.btn-allow:hover:not(:disabled),
+.btn-primary:active:not(:disabled),
+.btn-allow:active:not(:disabled) {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
+
+.btn-deny {
+  color: var(--fg);
+}
+
+.btn-stop,
+.btn-danger {
+  color: var(--danger);
+  border-color: var(--danger);
+  background: transparent;
+}
+
+.btn-stop:hover:not(:disabled),
+.btn-danger:hover:not(:disabled) {
+  background: var(--danger-soft);
+}
+
+.btn-ghost {
+  background: transparent;
+  border-color: transparent;
+}
+
+.btn-icon {
+  padding: 0;
+  color: var(--muted);
+}
+
+.btn-icon:hover:not(:disabled) {
+  color: var(--fg);
+}
+
+.btn-small {
+  padding: 0 var(--sp-4);
+  font-size: var(--text-sm);
+}
+
+.btn-tiny {
+  min-height: 24px;
+  min-width: 24px;
+}
+
+.btn-row {
+  width: 100%;
+  justify-content: flex-start;
+  text-align: left;
+  padding: var(--sp-3) var(--sp-4);
+}
+
+/* A text button inside a line of text: "Show all", "Retry", "Edit". */
+.btn-link {
+  min-height: 0;
+  min-width: 0;
+  padding: var(--sp-1) var(--sp-2);
+  border: none;
+  background: none;
+  color: var(--link);
+  font-size: var(--text-sm);
+}
+
+.btn-link:hover:not(:disabled) {
+  background: none;
+  text-decoration: underline;
+}
+
+/* ---- Lists, tags, badges ---- */
+
+.list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: var(--sp-1);
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  max-width: 100%;
+  padding: 0 var(--sp-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-side);
+  font-family: var(--mono);
+  font-size: var(--text-xs);
+  line-height: 20px;
+  color: var(--fg);
+  overflow-wrap: anywhere;
+}
+
+.tag .icon {
+  color: var(--muted);
+}
+
+.badge {
+  display: inline-block;
+  margin-left: var(--sp-3);
+  padding: 0 var(--sp-3);
+  border-radius: 999px;
+  font-family: var(--mono);
+  font-size: 10px;
+  line-height: 16px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  background: var(--surface-2);
+  color: var(--muted);
+  vertical-align: 1px;
+}
+
+.badge-needs-you {
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+
+.badge-working {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.badge-gone {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.card-hint {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+/* ---- Notices (toast bar) and inline errors ---- */
+
+.notice,
+.error {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-4);
+  padding: var(--sp-3) var(--sp-4);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--danger);
+  border-radius: var(--radius);
+  background: var(--bg-side);
+  color: var(--fg);
+  font-size: var(--text-md);
+}
+
+.notice > .icon,
+.error > .icon {
+  margin-top: 3px;
+  color: var(--danger);
+}
+
+.notice-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  padding-top: 1px;
+}
+
+.notice .btn.btn-ghost {
+  margin: -4px -4px -4px 0;
+}
+
+.notice-info {
+  border-left-color: var(--info);
+}
+
+.notice-info > .icon {
+  color: var(--info);
+}
+
+.notice-warn {
+  border-left-color: var(--warn);
+}
+
+.notice-warn > .icon {
+  color: var(--warn);
+}
+
+.error {
+  background: var(--danger-soft);
+  border-color: transparent;
+  border-left-color: var(--danger);
+}

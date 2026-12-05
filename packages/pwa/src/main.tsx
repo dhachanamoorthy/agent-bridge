@@ -2,7 +2,19 @@ import { render } from 'preact';
 import { loadCredentials } from './state/persist.js';
 import { browserSocket } from './transport/transport.js';
 import { type Environment, Root } from './ui/root.js';
-import './styles.css';
+import './styles/index.css';
+
+/** Keep the browser chrome (`theme-color`) the same colour as the app's header. */
+function syncThemeColor(): void {
+  const header = document.querySelector('.header') ?? document.body;
+  const color = getComputedStyle(header).backgroundColor;
+  for (const meta of document.querySelectorAll('meta[name="theme-color"]')) {
+    meta.setAttribute('content', color);
+  }
+}
+
+const darkScheme = window.matchMedia('(prefers-color-scheme: dark)');
+darkScheme.addEventListener('change', () => requestAnimationFrame(syncThemeColor));
 
 const env: Environment = {
   storage: window.localStorage,
@@ -29,6 +41,21 @@ const env: Environment = {
   applyTheme(theme) {
     if (theme === 'system') delete document.documentElement.dataset.theme;
     else document.documentElement.dataset.theme = theme;
+    requestAnimationFrame(syncThemeColor);
+  },
+  media(query) {
+    const mq = window.matchMedia(query);
+    return {
+      matches: () => mq.matches,
+      subscribe(listener) {
+        mq.addEventListener('change', listener);
+        return () => mq.removeEventListener('change', listener);
+      },
+    };
+  },
+  onKeyDown(listener) {
+    document.addEventListener('keydown', listener);
+    return () => document.removeEventListener('keydown', listener);
   },
 };
 

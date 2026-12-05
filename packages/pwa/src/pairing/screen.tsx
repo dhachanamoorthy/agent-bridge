@@ -1,5 +1,6 @@
 import { useState } from 'preact/hooks';
 import type { Credentials } from '../state/persist.js';
+import { Icon } from '../ui/icon.js';
 import type { PairResult } from './api.js';
 
 export function PairingScreen(props: {
@@ -28,34 +29,44 @@ export function PairingScreen(props: {
 
   return (
     <main class="pairing">
-      <h1>Pair this device</h1>
-      <p>
-        In VS Code, run <strong>Agent Bridge: Pair Device</strong> and scan the QR code, or type the
-        code shown.
-      </p>
-      {props.reason && <p class="notice">{props.reason}</p>}
-      <form onSubmit={submit}>
-        <label for="pair-code">Pairing code</label>
-        <input
-          id="pair-code"
-          value={code}
-          autocomplete="one-time-code"
-          autocapitalize="characters"
-          spellcheck={false}
-          required
-          onInput={(e) => setCode(e.currentTarget.value)}
-        />
-        <label for="pair-name">Device name</label>
-        <input id="pair-name" value={name} onInput={(e) => setName(e.currentTarget.value)} />
-        {error && (
-          <p class="error" role="alert">
-            {error}
-          </p>
-        )}
-        <button type="submit" class="btn btn-primary" disabled={busy || !code.trim()}>
-          {busy ? 'Pairing…' : 'Pair'}
-        </button>
-      </form>
+      <div class="pairing-card">
+        <div class="pairing-logo">
+          <Icon name="link" size={22} />
+        </div>
+        <h1>Pair this device</h1>
+        <p class="pairing-lead">
+          In VS Code, run <strong>Agent Bridge: Pair Device</strong> and scan the QR code, or type
+          the code shown.
+        </p>
+        {props.reason && <p class="notice notice-warn">{props.reason}</p>}
+        <form onSubmit={submit}>
+          <label for="pair-code">Pairing code</label>
+          <input
+            id="pair-code"
+            class="input-code"
+            value={code}
+            autocomplete="one-time-code"
+            autocapitalize="characters"
+            spellcheck={false}
+            required
+            onInput={(e) => setCode(e.currentTarget.value)}
+          />
+          <label for="pair-name">Device name</label>
+          <input id="pair-name" value={name} onInput={(e) => setName(e.currentTarget.value)} />
+          {error && (
+            <p class="error" role="alert">
+              {error}
+            </p>
+          )}
+          <button type="submit" class="btn btn-primary" disabled={busy || !code.trim()}>
+            {busy ? 'Pairing…' : 'Pair'}
+          </button>
+        </form>
+        <p class="card-hint pairing-foot">
+          This device connects straight to your computer. Chat history stays there; only the access
+          key, chat names and drafts are kept here.
+        </p>
+      </div>
     </main>
   );
 }

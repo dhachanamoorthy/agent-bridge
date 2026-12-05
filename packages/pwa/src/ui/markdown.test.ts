@@ -25,7 +25,7 @@ describe('renderMarkdown', () => {
     expect(block?.querySelector('button[data-copy]')?.textContent).toBe('Copy');
     expect(block?.querySelector('code.language-ts')?.textContent).toBe('const a = 1 < 2;');
     const plain = dom('```\nplain\n```');
-    expect(plain.querySelector('.code-lang')).toBeNull();
+    expect(plain.querySelector('.code-lang')?.textContent).toBe('text');
     expect(plain.querySelector('code')?.getAttribute('class')).toBeNull();
     // A hostile info string cannot break out of the attribute.
     const odd = dom('```"><b>x\ny\n```');

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BridgeState } from './bridge.js';
-import { escapeHtml, parseWebviewMessage, renderPairingHtml } from './pairing-view.js';
+import { ago, escapeHtml, parseWebviewMessage, renderPairingHtml } from './pairing-view.js';
 
 const running = (over: Partial<Extract<BridgeState, { status: 'running' }>> = {}): BridgeState => ({
   status: 'running',
@@ -99,6 +99,36 @@ describe('renderPairingHtml', () => {
     const error = render({ status: 'error', message: 'Port <7420> is in use' });
     expect(error).toContain('role="alert"');
     expect(error).toContain('Port &lt;7420&gt; is in use');
+  });
+
+  it('shows the code as cells with a live countdown, and the running address', () => {
+    const html = render(running(), { now: 10_000 - 125_000 });
+    expect(html).toContain('<span class="sr-only">ABCD2345</span>');
+    expect(html).toContain(
+      '<span>A</span><span>B</span><span>C</span><span>D</span><span class="gap">',
+    );
+    expect(html).toContain('>2:05</time>');
+    expect(html).toContain('Running on <code>http://100.64.0.1:7420</code>');
+  });
+
+  it('shows devices with relative times and a count', () => {
+    const html = render(
+      running({
+        devices: [{ id: 'd1', name: 'Pixel', createdAt: 1_000 - 3 * 86_400_000 }],
+      }),
+    );
+    expect(html).toContain('paired 3d ago · last seen never');
+    expect(html).toContain('<span class="count">1</span>');
+  });
+
+  it('formats relative times', () => {
+    const now = 10 * 86_400_000;
+    expect(ago(undefined, now)).toBe('never');
+    expect(ago(now + 5, now)).toBe('just now');
+    expect(ago(now - 5 * 60_000, now)).toBe('5m ago');
+    expect(ago(now - 2 * 3_600_000, now)).toBe('2h ago');
+    expect(ago(now - 2 * 86_400_000, now)).toBe('2d ago');
+    expect(ago(0, now)).toMatch(/\d/);
   });
 
   it('escapes every special character', () => {

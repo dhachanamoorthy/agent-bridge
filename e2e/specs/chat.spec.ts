@@ -32,6 +32,9 @@ test('renders streamed markdown with a copyable code block', async ({ app }) => 
   await idle(app);
   await expect(answer.locator('ol > li')).toHaveCount(3);
   await expect(answer.getByRole('button', { name: /copy/i })).toBeVisible();
+  // Highlighted once the message is complete (highlight.js loads on first use).
+  await expect(answer.locator('pre code.hljs .hljs-keyword').first()).toHaveText('export');
+  await expect(answer.locator('pre code')).toContainText('return a + b;');
 });
 
 test('shows tool calls, including a failed one', async ({ app }) => {
@@ -45,6 +48,8 @@ test('shows tool calls, including a failed one', async ({ app }) => {
   await expect(timeline(app).locator('.tool-done')).toHaveCount(3);
   await tools.first().locator('summary').click();
   await expect(tools.first()).toContainText('src/app.ts');
+  // Input shaped like a file path renders as a file tag, not raw JSON.
+  await expect(tools.first().locator('.tag-file')).toHaveText('src/app.ts');
 });
 
 test('permission requests wait for an answer and never auto-approve', async ({ app }) => {

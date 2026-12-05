@@ -2,7 +2,7 @@
 
 Decisions: Preact + Vite PWA · MVP = mock + Claude Code adapters (ACP post-0.1) · MIT · headless CLI post-0.1.
 Toolchain: pnpm 12, TypeScript 6.0 (TS 7.0 lacks the API dependency-cruiser needs), Biome 2, Vitest 5, zod 4,
-Playwright 1.65. Post-0.1: ACP adapter, headless CLI, generated codemap + check, skills, Open VSX, diff viewer.
+Playwright 1.65. Post-0.1: ACP adapter, headless CLI, generated codemap + check, skills, Open VSX.
 
 ## Status
 
@@ -20,12 +20,16 @@ Playwright 1.65. Post-0.1: ACP adapter, headless CLI, generated codemap + check,
       messages, `canUseTool` → phone, manual permission mode; testkit on a fixture `query()` + opt-in live
       test; extension finds the user's `claude` (ADR 0008), mock opt-in; changesets; quickstart; .vsix
       748 KB with `--pre-release`. See `packages/adapter-claude-code/AGENTS.md`.
+- [x] **Phase 4c — PWA polish.** Split `styles/` (tokens, motion), icons, settings sheet, toasts,
+      keyboard shortcuts, connection banner + pull-to-reconnect, `diff` renderer, syntax highlighting
+      (highlight.js 11.12, lazy chunk: 22.7 KB gz), restyled pairing webview. 107.7 KB gz total (budget 150).
 - [ ] **0.1 release** — needs the owner: run the live test once, real publisher id + public repo, then
       `pnpm changeset version` and publish the pre-release.
 
 ## Next
 
-Release 0.1 pre-release (owner decisions above), then post-0.1 (ACP adapter first).
+Phase 8 — ACP adapter (`packages/adapter-acp`, generic Agent Client Protocol over stdio, passes the
+testkit). 0.1 pre-release still waits on the owner decisions above.
 
 ## Known issues / notes
 
@@ -38,7 +42,7 @@ Release 0.1 pre-release (owner decisions above), then post-0.1 (ACP adapter firs
   answer at turn end; after a reload the chosen option is not shown. `main.tsx`/`sw.ts` are E2E-only.
 - E2E: WebKit can deliver a frame after its socket closed (replay resends it; harmless). Preact reuses
   the Send node as Stop, so a tap mid-transition interrupts (minor; distinct keys would fix).
-- 4b deferrals: no syntax highlighting (copy only, bundle budget); no optimistic user bubble (draft kept until
+- 4b deferrals: no optimistic user bubble (draft kept until
   `prompt.send` is accepted; the server echoes the prompt); no "resume" in the drawer (needs a resume id);
   no current-editor/selection or AGENTS.md preselect in the picker (needs host API, Phase 6). SW needs a
   secure context: plain-http Tailscale/LAN gets no offline shell (Tailscale Serve https does).

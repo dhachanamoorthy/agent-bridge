@@ -86,6 +86,8 @@ test('a longer outage catches up on everything missed; Retry reconnects at once'
   wire.hold(true);
   await wire.drop();
   await expect(connection(app)).toHaveText('Reconnecting…');
+  // The banner says what is happening and when the next attempt is.
+  await expect(app.getByText(/Can't reach your computer\. Retrying( in \d+s|…)/)).toBeVisible();
   // The agent keeps streaming while the phone is away.
   await app.waitForTimeout(2_000);
   wire.hold(false);

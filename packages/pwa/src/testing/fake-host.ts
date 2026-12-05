@@ -90,8 +90,13 @@ export class FakeHost {
     return s;
   }
 
-  override(type: Command['type'], fn: (socket: FakeSocket, cmd: Command) => void): void {
-    this.overrides.set(type, fn);
+  /** Replace the default handling of a command; `undefined` restores the default. */
+  override(
+    type: Command['type'],
+    fn: ((socket: FakeSocket, cmd: Command) => void) | undefined,
+  ): void {
+    if (fn) this.overrides.set(type, fn);
+    else this.overrides.delete(type);
   }
 
   handle(socket: FakeSocket, cmd: Command): void {
@@ -149,12 +154,25 @@ export class FakeHost {
         this.#subscribe(socket, cmd.data.sessionId);
         return;
       }
+      case 'prompt.send': {
+        // Like the real server: the prompt is echoed into the log before the command resolves.
+        const { sessionId, text } = cmd.data;
+        if (this.logs.has(sessionId)) {
+          const messageId = `user-${++this.#prompts}`;
+          this.emit(sessionId, { type: 'message.delta', data: { messageId, role: 'user', text } });
+          this.emit(sessionId, { type: 'message.done', data: { messageId } });
+        }
+        ok({});
+        return;
+      }
       default:
         ok({});
     }
   }
 
   /** Append an adapter event to a session's log and push it to live subscribers. */
+  #prompts = 0;
+
   emit(sessionId: string, event: AgentEvent): ProtocolEvent {
     const log = this.logs.get(sessionId) ?? [];
     this.logs.set(sessionId, log);

@@ -1,4 +1,4 @@
-import { connection, expect, test } from '../harness/fixtures.js';
+import { connection, expect, sheetsClosed, test } from '../harness/fixtures.js';
 
 test('pairs from the QR fragment, clears it, and stays paired across reloads', async ({
   page,
@@ -35,4 +35,20 @@ test('a typed code works; a wrong or reused code is refused', async ({ page, hos
   await second.getByRole('button', { name: 'Pair', exact: true }).click();
   await expect(second.getByRole('alert')).toBeVisible();
   await other.close();
+});
+
+test('unpairing from Settings forgets the key and returns to pairing', async ({ app }) => {
+  await app.getByRole('button', { name: 'Chats' }).click();
+  await app
+    .getByRole('dialog', { name: 'Chats' })
+    .getByRole('button', { name: 'Settings' })
+    .click();
+  const settings = app.getByRole('dialog', { name: 'Settings' });
+  await expect(settings.getByText('Connected')).toBeVisible();
+  await settings.getByRole('button', { name: 'Unpair this device' }).click();
+  await settings.getByRole('button', { name: 'Unpair now' }).click();
+  await sheetsClosed(app);
+  await expect(app.getByRole('heading', { name: 'Pair this device' })).toBeVisible();
+  await app.reload();
+  await expect(app.getByRole('heading', { name: 'Pair this device' })).toBeVisible();
 });

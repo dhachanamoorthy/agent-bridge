@@ -74,7 +74,14 @@ describe('Client', () => {
       data: { messageId: 'a', role: 'assistant', text: 'yo' },
     });
     await tick();
-    expect(session('s1').items).toEqual([expect.objectContaining({ kind: 'message', text: 'yo' })]);
+    // Each prompt was shown at once, then replaced by the host's echo.
+    expect(session('s1').items).toEqual([
+      expect.objectContaining({ kind: 'message', id: 'user-1', role: 'user', text: 'hi' }),
+      expect.objectContaining({ kind: 'message', id: 'user-2', text: 'no context' }),
+      expect.objectContaining({ kind: 'message', text: 'yo' }),
+    ]);
+    expect(session('s1').items[0]).toMatchObject({ context: [{ kind: 'file', path: 'a.ts' }] });
+    expect(session('s1').items.some((i) => i.kind === 'message' && i.delivery)).toBe(false);
     await client.createSession('mock', 'big');
     expect(host.last.commands('session.create').at(-1)?.data).toEqual({
       agentId: 'mock',
@@ -235,7 +242,7 @@ describe('Client', () => {
       'answered',
       'closed',
     ]);
-    expect(store.getState().notice).toBe('no such request');
+    expect(store.getState().notice).toMatchObject({ text: 'no such request', level: 'error' });
     client.dismissNotice();
     expect(store.getState().notice).toBeUndefined();
   });
@@ -243,7 +250,7 @@ describe('Client', () => {
   it('turns failures into notices instead of throwing', async () => {
     const { host, store, client } = setup();
     expect(await client.sendPrompt('s1', 'offline')).toBe(false);
-    expect(store.getState().notice).toMatch(/Not connected/);
+    expect(store.getState().notice).toMatchObject({ text: /Not connected/, level: 'warn' });
     client.start();
     await tick();
     host.override('interrupt', (s, cmd) =>
@@ -255,7 +262,7 @@ describe('Client', () => {
       }),
     );
     await client.interrupt('s1');
-    expect(store.getState().notice).toBe('cannot interrupt');
+    expect(store.getState().notice?.text).toBe('cannot interrupt');
     expect(await client.createSession('nope')).toBe('s1'); // fake host accepts any agent
     host.override('agents.list', (s, cmd) =>
       s.push({
@@ -268,13 +275,61 @@ describe('Client', () => {
     host.last.serverClose(1006);
     await vi.advanceTimersByTimeAsync(100);
     await tick();
-    expect(store.getState().notice).toBe('agents broke');
+    expect(store.getState().notice?.text).toBe('agents broke');
     host.override('permission.respond', () => {
       throw 'not an error';
     });
     const err = await client.respond('s1', 'r', 'o').catch((e: unknown) => e);
     expect(err).toBeUndefined();
-    expect(store.getState().notice).toBe('Something went wrong');
+    expect(store.getState().notice?.text).toBe('Something went wrong');
+  });
+
+  it('marks a rejected prompt failed, then retries or discards it', async () => {
+    const { host, client, session } = setup();
+    client.start();
+    await tick();
+    await client.createSession('mock');
+    await tick();
+    host.override('prompt.send', (s, cmd) =>
+      s.push({
+        type: 'response',
+        id: cmd.id,
+        ok: false,
+        error: { code: 'bad_request', message: 'a turn is already running' },
+      }),
+    );
+    const context = [{ kind: 'file' as const, path: 'a.ts' }];
+    expect(await client.sendPrompt('s1', 'again', context)).toBe(false);
+    const failed = session('s1').items.at(-1);
+    expect(failed).toMatchObject({ text: 'again', delivery: 'failed' });
+    const localId = failed?.id ?? '';
+
+    // Retry with the same text and context; the host now echoes and accepts it.
+    host.override('prompt.send', undefined);
+    expect(await client.retryPrompt('s1', localId)).toBe(true);
+    await tick();
+    expect(host.last.commands('prompt.send').at(-1)?.data).toEqual({
+      sessionId: 's1',
+      text: 'again',
+      context,
+    });
+    expect(session('s1').items.at(-1)).toMatchObject({ id: 'user-1', text: 'again', context });
+    expect(await client.retryPrompt('s1', localId)).toBe(false); // already delivered
+
+    // Discard hands the text back (for editing) and removes the item.
+    host.override('prompt.send', (s, cmd) =>
+      s.push({
+        type: 'response',
+        id: cmd.id,
+        ok: false,
+        error: { code: 'bad_request', message: 'no' },
+      }),
+    );
+    await client.sendPrompt('s1', 'drop me');
+    const id = session('s1').items.at(-1)?.id ?? '';
+    expect(client.discardPrompt('s1', id)).toEqual({ text: 'drop me', context: [] });
+    expect(session('s1').items.some((i) => i.id === id)).toBe(false);
+    expect(client.discardPrompt('s1', id)).toBeUndefined();
   });
 
   it('searches files and wakes the transport', async () => {
