@@ -35,6 +35,12 @@ describe('statusModel', () => {
     expect(statusModel(running(0)).tooltip).not.toContain('this computer only');
   });
 
+  it('marks a public tunnel', () => {
+    const model = statusModel({ ...running(1), tunnel: 'ssh' } as BridgeState);
+    expect(model.text).toBe('$(globe) 1 device');
+    expect(model.tooltip).toContain('Public through a tunnel');
+  });
+
   it('error shows the message and opens the log', () => {
     expect(statusModel({ status: 'error', message: 'port busy' })).toMatchObject({
       command: 'agentBridge.openLogs',

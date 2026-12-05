@@ -6,6 +6,7 @@ import {
   offerRestart,
   readAcpAgents,
   readSettings,
+  readTunnel,
 } from './settings.js';
 
 const from = (values: Record<string, unknown>) => readSettings((key) => values[key]);
@@ -113,6 +114,71 @@ describe('readAcpAgents', () => {
   });
 });
 
+describe('readTunnel', () => {
+  const tunnel = (values: Record<string, unknown>) => readTunnel((key) => values[key]);
+  const ssh = (sshTunnel: unknown) => tunnel({ tunnel: 'ssh', sshTunnel });
+
+  it('is off by default', () => {
+    expect(tunnel({})).toBeUndefined();
+    expect(tunnel({ tunnel: 'off' })).toBeUndefined();
+    expect(from({ tunnel: 'off' }).tunnel).toBeUndefined();
+  });
+
+  it('reads a Cloudflare quick tunnel', () => {
+    expect(tunnel({ tunnel: 'cloudflare-quick' })).toEqual({ kind: 'cloudflare-quick' });
+    expect(
+      from({ tunnel: 'cloudflare-quick', cloudflaredPath: ' /x/cloudflared ' }).tunnel,
+    ).toEqual({ kind: 'cloudflare-quick', cloudflaredPath: '/x/cloudflared' });
+  });
+
+  it('reads an ssh tunnel with defaults', () => {
+    expect(ssh({ destination: 'me@vps', publicUrl: 'https://bridge.example.com/' })).toEqual({
+      kind: 'ssh',
+      destination: 'me@vps',
+      publicUrl: 'https://bridge.example.com',
+      remotePort: DEFAULT_PORT,
+      sshArgs: [],
+    });
+    expect(
+      ssh({
+        destination: 'vps',
+        publicUrl: 'https://b.example.com',
+        remotePort: 9000,
+        identityFile: '~/.ssh/bridge',
+        sshArgs: ['-p', '2222', 4],
+      }),
+    ).toEqual({
+      kind: 'ssh',
+      destination: 'vps',
+      publicUrl: 'https://b.example.com',
+      remotePort: 9000,
+      identityFile: '~/.ssh/bridge',
+      sshArgs: ['-p', '2222'],
+    });
+  });
+
+  it.each([
+    [undefined, /destination/],
+    [{ publicUrl: 'https://b.example.com' }, /destination/],
+    [{ destination: '-oProxyCommand=x', publicUrl: 'https://b.example.com' }, /destination/],
+    [{ destination: 'vps' }, /publicUrl/],
+    [{ destination: 'vps', publicUrl: 'http://b.example.com' }, /publicUrl/],
+    [{ destination: 'vps', publicUrl: 'https://b.example.com', remotePort: 0 }, /remotePort/],
+    [{ destination: 'vps', publicUrl: 'https://b.example.com', remotePort: '80' }, /remotePort/],
+  ])('rejects ssh tunnel %j', (cfg, why) => {
+    const result = ssh(cfg);
+    expect(result?.kind).toBe('invalid');
+    expect(result && 'message' in result ? result.message : '').toMatch(why);
+  });
+
+  it('rejects unknown modes', () => {
+    expect(tunnel({ tunnel: 'ngrok' })).toEqual({
+      kind: 'invalid',
+      message: 'agentBridge.tunnel: unknown mode "ngrok".',
+    });
+  });
+});
+
 describe('normalizeBaseUrl', () => {
   it.each([
     ['https://box.ts.net', 'https://box.ts.net'],
@@ -145,6 +211,9 @@ describe('contributed settings', () => {
     'pairingUrl',
     'claudeCodePath',
     'acpAgents',
+    'tunnel',
+    'cloudflaredPath',
+    'sshTunnel',
   ])('agentBridge.%s is machine scoped', (key) => {
     expect(props[`agentBridge.${key}`]?.scope).toBe('machine');
   });

@@ -1,3 +1,4 @@
+import { spawn } from 'node:child_process';
 import { accessSync, constants, statSync } from 'node:fs';
 import { homedir, networkInterfaces } from 'node:os';
 import { join } from 'node:path';
@@ -7,8 +8,10 @@ import * as vscode from 'vscode';
 import { type AgentEntry, bundledAgents, selectAgents, workerEnv } from '../agents.js';
 import { Bridge, BridgeError, type Pairing } from '../bridge.js';
 import { findClaudeExecutable } from '../claude-cli.js';
+import { ensureCloudflared } from '../cloudflared-download.js';
 import { offerRestart, readSettings } from '../settings.js';
 import { statusModel } from '../status.js';
+import { findTunnelBinary, startTunnel, type TunnelSettings, tunnelCommand } from '../tunnel.js';
 import { PairingPanel } from './pairing-panel.js';
 import { createVscodeContext, workspaceInfo } from './workspace.js';
 
@@ -61,6 +64,50 @@ export function activate(context: vscode.ExtensionContext): AgentBridgeTestApi {
     },
   });
 
+  /**
+   * `ssh`, or `cloudflared` from the configured path, PATH or the usual install folders. When none is
+   * installed, a pinned, checksum-verified cloudflared is downloaded on first use (ADR 0011).
+   */
+  async function tunnelBinary(cfg: TunnelSettings): Promise<string> {
+    const configured = cfg.kind === 'cloudflare-quick' ? cfg.cloudflaredPath : undefined;
+    const found = findTunnelBinary({
+      name: cfg.kind === 'ssh' ? 'ssh' : 'cloudflared',
+      configured,
+      path: process.env.PATH,
+      platform: process.platform,
+      isExecutable,
+    });
+    if (found.ok) return found.path;
+    if (cfg.kind === 'ssh' || configured) throw new BridgeError(found.message);
+    return ensureCloudflared({
+      storageDir: context.globalStorageUri.fsPath,
+      platform: process.platform,
+      arch: process.arch,
+      log: log.child({ component: 'cloudflared' }),
+      isExecutable,
+      confirm: async ({ version }) =>
+        (await vscode.window.showInformationMessage(
+          `The Cloudflare quick tunnel needs cloudflared, which is not installed. Download cloudflared ${version} from Cloudflare's GitHub releases (20–55 MB)?`,
+          {
+            modal: true,
+            detail:
+              "It is checked against a pinned checksum and kept in Agent Bridge's storage. Installing cloudflared yourself (e.g. brew install cloudflared) also works.",
+          },
+          'Download',
+        )) === 'Download',
+      withProgress: (task) =>
+        Promise.resolve(
+          vscode.window.withProgress(
+            {
+              location: vscode.ProgressLocation.Notification,
+              title: 'Agent Bridge: downloading cloudflared…',
+            },
+            task,
+          ),
+        ),
+    });
+  }
+
   const logDir = context.storageUri ? join(context.storageUri.fsPath, 'sessions') : undefined;
   // Set while Choose Default Agent writes the setting (it restarts by itself).
   let writingDefaultAgent = false;
@@ -96,6 +143,15 @@ export function activate(context: vscode.ExtensionContext): AgentBridgeTestApi {
       }),
     createContext: (roots) => createVscodeContext(roots, log.child({ component: 'context' })),
     interfaces: networkInterfaces,
+    startTunnel: async (cfg, port, hooks) => {
+      const binary = await tunnelBinary(cfg);
+      return startTunnel(tunnelCommand(cfg, port, binary), {
+        spawn: (command, args) =>
+          spawn(command, args, { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true }),
+        log: log.child({ component: 'tunnel' }),
+        onUrl: hooks.onUrl,
+      });
+    },
     staticDir: join(dist, 'pwa'),
     ...(logDir !== undefined ? { logDir } : {}),
     log,

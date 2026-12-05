@@ -82,6 +82,24 @@ describe('renderPairingHtml', () => {
     );
   });
 
+  it('explains a public tunnel instead of warning', () => {
+    const quick = render(
+      running({
+        phoneUrl: 'https://a-b.trycloudflare.com',
+        bindKind: 'loopback',
+        tunnel: 'cloudflare-quick',
+      }),
+    );
+    expect(quick).toContain('Cloudflare quick tunnel');
+    expect(quick).toContain('pair again after a restart');
+    expect(quick).not.toContain('class="warn"');
+    const ssh = render(
+      running({ phoneUrl: 'https://bridge.example.com', bindKind: 'loopback', tunnel: 'ssh' }),
+    );
+    expect(ssh).toContain('your server over SSH');
+    expect(ssh).toContain('only devices you pair get in');
+  });
+
   it('lists devices escaped, with revoke buttons', () => {
     const html = render(
       running({ devices: [{ id: 'd"1', name: '<b>Pixel</b>', createdAt: 0, lastSeenAt: 1 }] }),
