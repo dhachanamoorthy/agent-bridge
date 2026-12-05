@@ -1,16 +1,11 @@
-import { existsSync } from 'node:fs';
 import { defineConfig, devices } from '@playwright/test';
-import { PWA_DIST } from './harness/host.js';
-
-// The specs serve the built PWA; build it first (`pnpm test:e2e` does).
-if (!existsSync(`${PWA_DIST}/index.html`)) {
-  throw new Error(`PWA build missing at ${PWA_DIST}: run pnpm --filter @agent-bridge/pwa build`);
-}
 
 const ci = Boolean(process.env.CI);
 
 export default defineConfig({
   testDir: './specs',
+  // Fails fast without a PWA build (checked at run time, not config load: see the file).
+  globalSetup: './harness/global-setup.ts',
   fullyParallel: true,
   forbidOnly: ci,
   retries: ci ? 1 : 0,
