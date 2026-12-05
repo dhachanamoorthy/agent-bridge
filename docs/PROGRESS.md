@@ -27,13 +27,11 @@ Playwright 1.65. Post-0.1: headless CLI, generated codemap + check, skills, Open
       ACP v1 over stdio, no client fs/terminal, permissions → phone, `session/cancel` interrupt; testkit on
       an in-process fake agent + real stdio integration test. Extension: `agentBridge.acpAgents`
       (machine scope), bundled `adapters/acp.mjs` (521 KB). See `packages/adapter-acp/AGENTS.md`.
-- [ ] **0.1 release** — needs the owner: run the live test once, real publisher id + public repo, then
-      `pnpm changeset version` and publish the pre-release.
+- [ ] **0.1 release** — owner steps (live test, publisher, public repo) + publish: `docs/RELEASE.md`.
 
 ## Next
 
-0.1 pre-release (owner decisions above; it now also ships ACP). Then: try `acpAgents` against one real
-ACP agent and note its command in the README, `diff` events from ACP diffs, headless CLI.
+0.1 pre-release (`docs/RELEASE.md`). Then: one real ACP agent (README example), ACP diffs → `diff`, headless CLI.
 
 ## Known issues / notes
 
@@ -50,13 +48,12 @@ ACP agent and note its command in the README, `diff` events from ACP diffs, head
 - `markdown.test.ts` runs in jsdom (happy-dom breaks DOMPurify). Tests run the TS worker via `tsx`.
 - Phase 6: server runs in the extension host; agents forked per session. Only root `.gitignore`s are read
   (`!` dropped → over-ignores); brace globs in `files.exclude` filter search, not reads. Not done: max
-  session length, Open VSX. `publisher` is a placeholder; no `repository` until a public remote exists.
-- ADR 0010: Claude Code loads only user settings; root CLAUDE.md files are appended to the system prompt.
-- Phase 7: live test not yet run (no `claude` on the dev machine). Subagents/thinking not shown; models
-  are CLI aliases; Windows needs `claude.exe`. CI installs the SDK's ~175 MB binary (unused by tests).
+  session length, Open VSX. `publisher` is a placeholder and `repository` is missing (see RELEASE.md).
+- Phase 7: live test not yet run (no `claude` here). Only user settings + root CLAUDE.md text (ADR 0010).
+  Subagents/thinking not shown; models are CLI aliases; Windows needs `claude.exe`.
 - `minimumReleaseAgeExclude` (pnpm-workspace): prune over time. Placeholder packages keep smoke tests.
 - Phase 8: not yet run against a real third-party ACP agent. Not shown: thoughts, plans, modes, usage;
-  edits are text summaries (`diffs: false`). No shell, so Windows `.cmd` shims need their interpreter.
-  `.changeset/*.md` is excluded from Biome (it rewrote the front matter and broke `changeset version`).
+  edits are text summaries (`diffs: false`); Windows `.cmd` shims need their interpreter (no shell).
+- `.changeset/*.md` is excluded from Biome (it rewrote the front matter and broke `changeset version`).
 - Deviations from architecture §5–6: adapters emit `AgentEvent`; `respond(requestId, optionId)`;
   `StartOptions` = `{cwd, model?, resumeId?}`; `hello` carries `token`; `response` frame + `ErrorCode`.
