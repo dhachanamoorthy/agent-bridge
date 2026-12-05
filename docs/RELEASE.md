@@ -5,7 +5,7 @@ need your accounts or your Claude Code login; the rest can be done by anyone.
 
 ## 1. Before you start (owner)
 
-- [ ] **Claude Code live test**, once, on a machine with `claude` signed in (spends a few tokens):
+- [x] **Claude Code live test**, once, on a machine with `claude` signed in (spends a few tokens):
       `AB_LIVE=1 pnpm vitest run --project @agent-bridge/adapter-claude-code live`
       (`AB_CLAUDE_PATH=/path/to/claude` to pick a specific CLI). Note the result in `docs/PROGRESS.md`.
 - [ ] **Marketplace publisher**: create it at https://marketplace.visualstudio.com/manage and an Azure
@@ -26,17 +26,18 @@ need your accounts or your Claude Code login; the rest can be done by anyone.
 
 ## 3. Version and changelog
 
-- [ ] `pnpm changeset status`: should list `@agent-bridge/vscode-extension` (pending: one minor and
+- [x] `pnpm changeset status`: should list `@agent-bridge/vscode-extension` (pending: one minor and
       patches, so `0.0.0` → `0.1.0`). Odd minor versions are the pre-release channel.
-- [ ] `pnpm changeset version`: bumps the version, writes `packages/vscode-extension/CHANGELOG.md`,
-      deletes the consumed `.changeset/*.md`. Read the changelog; edit wording if needed.
-- [ ] Optional: copy `CHANGELOG.md` into `out/` in `scripts/build.mjs` (next to `README.md`) so the
+- [x] `pnpm changeset version`: bumps the version, writes `packages/vscode-extension/CHANGELOG.md`,
+      deletes the consumed `.changeset/*.md`. Read the changelog; edit wording if needed. (`format` is
+      `false` in `.changeset/config.json`: its Biome call is broken, so run `pnpm format` afterwards.)
+- [x] Optional: copy `CHANGELOG.md` into `out/` in `scripts/build.mjs` (next to `README.md`) so the
       Marketplace shows a Changelog tab.
 
 ## 4. Verify
 
-- [ ] `pnpm install --frozen-lockfile && pnpm check`
-- [ ] `pnpm test:e2e` and `pnpm test:vscode`
+- [x] `pnpm install --frozen-lockfile && pnpm check`
+- [x] `pnpm test:e2e` and `pnpm test:vscode`
 - [ ] `pnpm package:vsix -- --pre-release` → `packages/vscode-extension/agent-bridge.vsix`
 - [ ] Install that `.vsix` in a clean VS Code profile (**Extensions: Install from VSIX…**), open a
       trusted folder, **Agent Bridge: Start**, pair a real phone over Tailscale, and run one Claude

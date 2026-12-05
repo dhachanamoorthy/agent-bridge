@@ -1,7 +1,7 @@
 {
   "name": "@agent-bridge/vscode-extension",
   "displayName": "Agent Bridge",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
   "description": "Drive a coding agent in this workspace from your phone, over your own private network.",
