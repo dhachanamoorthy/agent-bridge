@@ -146,12 +146,96 @@ Set `"agentBridge.bindAddress": "lan"`. It works without extra software, but it 
 anyone on that network can watch the traffic, including your code and pairing token. Use it only on a
 network you trust.
 
+### Option C — From anywhere, without Tailscale (public tunnel)
+
+`agentBridge.tunnel` gives the bridge a public **https** URL. The server itself stays on loopback,
+and Agent Bridge runs and supervises the tunnel process for you. The QR code points to the tunnel
+URL. Because the connection is HTTPS, the phone can also install the app and use it offline.
+
+> **Anyone on the internet can open this URL and try to pair.** Only devices you pair get in:
+> pairing codes work once and expire in five minutes, failed attempts are rate-limited per client,
+> and device tokens can be revoked. Still, a leaked token gives control of this machine from
+> anywhere. Revoke devices you no longer use, and turn the tunnel off when you don't need it.
+
+#### C1 — Cloudflare quick tunnel (no account)
+
+1. In user settings:
+
+   ```jsonc
+   "agentBridge.tunnel": "cloudflare-quick"
+   ```
+
+2. Start Agent Bridge. If `cloudflared` is not installed, Agent Bridge offers to download it once:
+   - It fetches a pinned release from Cloudflare's GitHub releases (20–55 MB).
+   - It checks the file against a SHA-256 checksum built into the extension and discards it on any
+     mismatch.
+   - It keeps the file in the extension's storage folder.
+
+   An installed `cloudflared` is used instead, whether on `PATH` (e.g. `brew install cloudflared`)
+   or set with `agentBridge.cloudflaredPath`.
+3. After a few seconds the pairing panel shows a `https://<random-words>.trycloudflare.com` address.
+
+Limits:
+
+- **The address changes every time Agent Bridge starts**, so phones must pair again after each
+  restart.
+- Cloudflare terminates TLS, which means it can see the traffic.
+- Quick tunnels are meant for testing and come with no uptime guarantee.
+
+#### C2 — SSH tunnel to your own server (stable URL)
+
+You rent a small Linux server (a VPS, about $5/month) with a domain name. Your computer opens an
+outgoing SSH connection to it, so you don't need to open any ports at home. On the server,
+[Caddy](https://caddyserver.com) serves `https://bridge.example.com` with a free certificate and
+forwards to the tunnel.
+
+```
+phone ──https──▶ VPS: Caddy :443 ──▶ 127.0.0.1:7420 (VPS) ══ssh -R══▶ 127.0.0.1:7420 (your computer)
+```
+
+One-time server setup:
+
+1. Create a VPS (any provider, Ubuntu/Debian) and point a DNS `A` record such as
+   `bridge.example.com` at its IP. Your own domain works, and so does a free DuckDNS name.
+2. Log in with an SSH key from this computer once: `ssh me@bridge.example.com`. This records the
+   host key, which Agent Bridge never accepts for you. Password-only logins do not work.
+3. Install Caddy (`sudo apt install caddy`) and set `/etc/caddy/Caddyfile` to:
+
+   ```
+   bridge.example.com {
+       reverse_proxy 127.0.0.1:7420
+   }
+   ```
+
+   Then run `sudo systemctl reload caddy`.
+4. Firewall: allow only 22, 80 and 443 (for example `sudo ufw allow OpenSSH`,
+   `sudo ufw allow 80,443/tcp`, `sudo ufw enable`). Port 7420 stays closed. The tunnel listens on
+   the server's loopback, so `GatewayPorts` is not needed. `AllowTcpForwarding` must stay on, which
+   is the default.
+
+Then, in user settings on your computer:
+
+```jsonc
+"agentBridge.tunnel": "ssh",
+"agentBridge.sshTunnel": {
+  "destination": "me@bridge.example.com",
+  "publicUrl": "https://bridge.example.com",
+  "remotePort": 7420,              // the port in the Caddyfile
+  "identityFile": "~/.ssh/id_ed25519", // optional
+  "sshArgs": ["-p", "22"]          // optional extra ssh options
+}
+```
+
+Start Agent Bridge. Once SSH reports the forward is up, the QR code points to
+`https://bridge.example.com`. The address never changes, so phones stay paired across restarts.
+If the connection drops, Agent Bridge reconnects with backoff.
+
 ### Other values
 
 - `loopback` — this computer only (useful for testing in a desktop browser).
 - An explicit IP address of this machine, e.g. `"192.168.1.20"`.
 - `0.0.0.0` or a public address is refused unless `agentBridge.allowAllInterfaces` is `true`. Do not
-  expose the server to the internet.
+  expose the server to the internet directly. Use a tunnel (Option C), which keeps it on loopback.
 
 **Keep the port fixed.** A phone stays paired with the exact address (host + port) it opened; a new
 port, or switching between `http://100.x…` and the `https://…ts.net` URL, means pairing again.
@@ -201,41 +285,52 @@ screen) so it opens like an app.
 
 Settings marked _machine_ can only be set in your user settings; a workspace cannot change them.
 
-| Setting                          | Default | Description                                                                      |
-| -------------------------------- | ------- | -------------------------------------------------------------------------------- |
-| `agentBridge.port`               | `7420`  | Server port. Keep it fixed (phones pair per address). `0` = random each start.   |
-| `agentBridge.bindAddress`        | `auto`  | _machine_. `auto`, `loopback`, `tailscale`, `lan`, or an IP address.             |
-| `agentBridge.allowAllInterfaces` | `false` | _machine_. Allow `0.0.0.0` or a public address.                                  |
-| `agentBridge.hostnames`          | `[]`    | _machine_. Extra host names the server answers to (e.g. MagicDNS names).         |
-| `agentBridge.pairingUrl`         | `""`    | _machine_. URL the phone opens instead of the bound address (`tailscale serve`). |
-| `agentBridge.defaultAgent`       | `""`    | Agent offered first on the phone.                                                |
-| `agentBridge.allowedAgents`      | `[]`    | Agents to enable (`claude-code`, `mock`, or an ACP id). Empty = all available.   |
-| `agentBridge.claudeCodePath`     | `""`    | _machine_. Path to `claude`. Empty = search `PATH`, then install locations.      |
-| `agentBridge.acpAgents`          | `[]`    | _machine_. ACP agents to offer (see [Other agents](#other-agents-acp)).          |
-| `agentBridge.enableMockAgent`    | `false` | Offer the scripted mock agent.                                                   |
-| `agentBridge.autoStart`          | `false` | Start when a trusted workspace opens.                                            |
-| `agentBridge.logLevel`           | `info`  | `debug`, `info`, `warn` or `error`.                                              |
+| Setting                          | Default | Description                                                                                                               |
+| -------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `agentBridge.port`               | `7420`  | Server port. Keep it fixed (phones pair per address). `0` = random each start.                                            |
+| `agentBridge.bindAddress`        | `auto`  | _machine_. `auto`, `loopback`, `tailscale`, `lan`, or an IP address.                                                      |
+| `agentBridge.allowAllInterfaces` | `false` | _machine_. Allow `0.0.0.0` or a public address.                                                                           |
+| `agentBridge.hostnames`          | `[]`    | _machine_. Extra host names the server answers to (e.g. MagicDNS names).                                                  |
+| `agentBridge.pairingUrl`         | `""`    | _machine_. URL the phone opens instead of the bound address (`tailscale serve`).                                          |
+| `agentBridge.tunnel`             | `off`   | _machine_. `off`, `cloudflare-quick` or `ssh` (see [Option C](#option-c--from-anywhere-without-tailscale-public-tunnel)). |
+| `agentBridge.cloudflaredPath`    | `""`    | _machine_. Path to `cloudflared`. Empty = `PATH`, install folders, else offer a download.                                 |
+| `agentBridge.sshTunnel`          | `{}`    | _machine_. `destination`, `publicUrl`, `remotePort`, `identityFile`, `sshArgs`.                                           |
+| `agentBridge.defaultAgent`       | `""`    | Agent offered first on the phone.                                                                                         |
+| `agentBridge.allowedAgents`      | `[]`    | Agents to enable (`claude-code`, `mock`, or an ACP id). Empty = all available.                                            |
+| `agentBridge.claudeCodePath`     | `""`    | _machine_. Path to `claude`. Empty = search `PATH`, then install locations.                                               |
+| `agentBridge.acpAgents`          | `[]`    | _machine_. ACP agents to offer (see [Other agents](#other-agents-acp)).                                                   |
+| `agentBridge.enableMockAgent`    | `false` | Offer the scripted mock agent.                                                                                            |
+| `agentBridge.autoStart`          | `false` | Start when a trusted workspace opens.                                                                                     |
+| `agentBridge.logLevel`           | `info`  | `debug`, `info`, `warn` or `error`.                                                                                       |
 
 ## Troubleshooting
 
 Start with **Agent Bridge: Open Logs**; set `agentBridge.logLevel` to `debug` for more detail.
 
-| Message or symptom                                          | Fix                                                                                                                                |
-| ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| _does not run agents in an untrusted workspace_             | Run **Workspaces: Manage Workspace Trust** and trust the folder.                                                                   |
-| _Open a folder or workspace first._                         | Open a folder (**File → Open Folder…**), then Start.                                                                               |
-| _Claude Code CLI (`claude`) not found_                      | Install and sign in to Claude Code, or set `agentBridge.claudeCodePath` (see [Claude Code](#claude-code-default)).                 |
-| _agentBridge.claudeCodePath (…) is not an executable file._ | Fix the path; on Windows point it at `claude.exe`.                                                                                 |
-| _No agents are enabled._                                    | Clear or fix `agentBridge.allowedAgents`, or set up an agent (section 3).                                                          |
-| _No agent could be loaded._                                 | The log names the agent that failed and why.                                                                                       |
-| _No Tailscale address found._                               | Connect Tailscale on this computer, or use `auto` / `lan`.                                                                         |
-| _Port 7420 is in use._                                      | Stop the other process (another VS Code window may be running Agent Bridge) or change `agentBridge.port`.                          |
-| _Cannot bind … no such address on this machine._            | The IP in `bindAddress` is not on this computer; use `auto` or a current address.                                                  |
-| Pairing panel says the address only works on this computer  | You are bound to loopback. Connect Tailscale and restart, or set `pairingUrl` if you use `tailscale serve`.                        |
-| Phone cannot open the page                                  | Check Tailscale is connected **on the phone** too, and that a firewall allows port 7420 on the Tailscale/LAN interface.            |
-| `tailscale serve` URL shows an error                        | Use `bindAddress: loopback` (serve forwards to 127.0.0.1), and make sure the port in `tailscale serve` matches `agentBridge.port`. |
-| Phone asks to pair again                                    | The address changed (port, IP, or HTTP ↔ HTTPS), or devices were revoked. Pair again.                                              |
-| Code rejected                                               | Codes work once and expire after five minutes. Press **New code**.                                                                 |
+| Message or symptom                                           | Fix                                                                                                                                |
+| ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
+| _does not run agents in an untrusted workspace_              | Run **Workspaces: Manage Workspace Trust** and trust the folder.                                                                   |
+| _Open a folder or workspace first._                          | Open a folder (**File → Open Folder…**), then Start.                                                                               |
+| _Claude Code CLI (`claude`) not found_                       | Install and sign in to Claude Code, or set `agentBridge.claudeCodePath` (see [Claude Code](#claude-code-default)).                 |
+| _agentBridge.claudeCodePath (…) is not an executable file._  | Fix the path; on Windows point it at `claude.exe`.                                                                                 |
+| _No agents are enabled._                                     | Clear or fix `agentBridge.allowedAgents`, or set up an agent (section 3).                                                          |
+| _No agent could be loaded._                                  | The log names the agent that failed and why.                                                                                       |
+| _No Tailscale address found._                                | Connect Tailscale on this computer, or use `auto` / `lan`.                                                                         |
+| _Port 7420 is in use._                                       | Stop the other process (another VS Code window may be running Agent Bridge) or change `agentBridge.port`.                          |
+| _Cannot bind … no such address on this machine._             | The IP in `bindAddress` is not on this computer; use `auto` or a current address.                                                  |
+| Pairing panel says the address only works on this computer   | You are bound to loopback. Connect Tailscale and restart, or set `pairingUrl` if you use `tailscale serve`.                        |
+| Phone cannot open the page                                   | Check Tailscale is connected **on the phone** too, and that a firewall allows port 7420 on the Tailscale/LAN interface.            |
+| `tailscale serve` URL shows an error                         | Use `bindAddress: loopback` (serve forwards to 127.0.0.1), and make sure the port in `tailscale serve` matches `agentBridge.port`. |
+| Phone asks to pair again                                     | The address changed (port, IP, or HTTP ↔ HTTPS), or devices were revoked. Pair again.                                              |
+| _…needs cloudflared. Allow the download…_                    | You cancelled the download. Start again and choose **Download**, or install `cloudflared` yourself.                                |
+| _Could not download cloudflared_ / _pinned checksum_         | Check the network (a proxy may block GitHub). Or install `cloudflared` yourself and set `agentBridge.cloudflaredPath`.             |
+| _`…` is not an executable file._                             | Fix `agentBridge.cloudflaredPath`, or clear it to use `PATH` or the download.                                                      |
+| _Could not open the tunnel: … Host key verification failed_  | Run `ssh <destination>` once in a terminal and accept the host key.                                                                |
+| _Could not open the tunnel: … Permission denied_             | Use key-based login (`ssh-copy-id`) or set `sshTunnel.identityFile`; password prompts are not supported.                           |
+| _Could not open the tunnel: … remote port forwarding failed_ | `remotePort` is busy on the server (an old session?). Wait a minute, or pick another port in both settings and the Caddyfile.      |
+| _agentBridge.tunnel needs a loopback bind_                   | Set `agentBridge.bindAddress` to `auto` or `loopback`.                                                                             |
+| Tunnel URL shows a Caddy/502 error                           | The tunnel is down: check the Agent Bridge log, and that `remotePort` matches the Caddyfile.                                       |
+| Code rejected                                                | Codes work once and expire after five minutes. Press **New code**.                                                                 |
 
 ## Security
 

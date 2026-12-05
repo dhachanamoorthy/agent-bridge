@@ -1,6 +1,6 @@
 # 0007. Private-network binding and token pairing
 
-Status: Accepted · 2026-12-02
+Status: Accepted · 2026-12-02 · Amended by 0011 (opt-in public tunnels)
 
 ## Decision
 
